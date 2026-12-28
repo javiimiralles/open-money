@@ -1,0 +1,69 @@
+CREATE TABLE categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('income', 'expense', 'investment')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    icon TEXT
+);
+
+getAll:
+SELECT id, name, kind, icon
+FROM categories
+ORDER BY kind, name;
+
+getById:
+SELECT id, name, kind, icon
+FROM categories
+WHERE id = ?;
+
+selectAllRaw:
+SELECT id, name, kind, icon, created_at
+FROM categories;
+
+insert:
+INSERT INTO categories (name, kind, icon)
+VALUES (?, ?, ?);
+
+insertOrIgnoreWithId:
+INSERT OR IGNORE INTO categories (id, name, kind, icon)
+VALUES (?, ?, ?, ?);
+
+insertRaw:
+INSERT INTO categories (id, name, kind, icon, created_at)
+VALUES (?, ?, ?, ?, ?);
+
+update:
+UPDATE categories
+SET name = ?, kind = ?, icon = ?
+WHERE id = ?;
+
+deleteById:
+DELETE FROM categories WHERE id = ?;
+
+countByKindAndName:
+SELECT COUNT(*) AS count
+FROM categories
+WHERE kind = ? AND name = ? COLLATE NOCASE;
+
+countByKindAndNameExcludingId:
+SELECT COUNT(*) AS count
+FROM categories
+WHERE kind = ? AND name = ? COLLATE NOCASE AND id != ?;
+
+countAll:
+SELECT COUNT(*) AS count FROM categories;
+
+countByKind:
+SELECT COUNT(*) AS count FROM categories WHERE kind = ?;
+
+countTransactionsForCategory:
+SELECT COUNT(*) AS count FROM transactions WHERE category_id = ?;
+
+countActiveRecurringRulesForCategory:
+SELECT COUNT(*) AS count FROM recurring_rules WHERE active = 1 AND category_id = ?;
+
+deleteAll:
+DELETE FROM categories;
+
+lastInsertRowId:
+SELECT last_insert_rowid() AS id;

@@ -1,0 +1,34 @@
+CREATE TABLE exchange_rates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    currency TEXT NOT NULL,
+    rate_to_eur REAL NOT NULL,
+    fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+    is_manual INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (currency, fetched_at)
+);
+
+CREATE INDEX idx_exchange_rates_currency ON exchange_rates(currency);
+
+getLatestRatesToEur:
+SELECT er.currency, er.rate_to_eur
+FROM exchange_rates er
+JOIN (
+    SELECT currency, MAX(id) AS max_id
+    FROM exchange_rates
+    GROUP BY currency
+) latest ON latest.currency = er.currency AND latest.max_id = er.id;
+
+selectAllRaw:
+SELECT id, currency, rate_to_eur, fetched_at, is_manual
+FROM exchange_rates;
+
+insert:
+INSERT INTO exchange_rates (currency, rate_to_eur, fetched_at, is_manual)
+VALUES (?, ?, ?, ?);
+
+insertRaw:
+INSERT INTO exchange_rates (id, currency, rate_to_eur, fetched_at, is_manual)
+VALUES (?, ?, ?, ?, ?);
+
+deleteAll:
+DELETE FROM exchange_rates;

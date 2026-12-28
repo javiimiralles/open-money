@@ -6,7 +6,7 @@ A personal finance app for personal use (non-commercial). Runs 100% locally on t
 
 | # | Topic | Decision |
 |---|-------|----------|
-| 1 | Platform | Native app with React Native |
+| 1 | Platform | Native Android app with Kotlin + Jetpack Compose |
 | 2 | Data | Personal data local only; the app works fully offline |
 | 3 | Backend | Removed: no backend (investments out of scope) |
 | 4 | Currencies | Multi-currency with EUR as the default base currency |
@@ -18,9 +18,10 @@ A personal finance app for personal use (non-commercial). Runs 100% locally on t
 
 ## 2. Technical Assumptions (subject to owner's approval)
 
-- **Expo (managed workflow) + TypeScript** on React Native. Primary target: **Android** (APK installable directly from Windows). iOS would require macOS or EAS Build (cloud build service; does not store personal data) — deferred decision.
-- **Local database: SQLite** (expo-sqlite). Tables: `accounts`, `transactions`, `categories`, `recurring_rules`, `exchange_rates`, `settings`.
-- **Recurring transactions**: processed when the app is opened (no background execution on mobile without native services). Idempotent catch-up processing.
+- **Native Android (Kotlin + Jetpack Compose + Material 3)**. Primary target: **Android** (`minSdk = 26`, `targetSdk = 35`), built locally with Gradle.
+- **Local database: SQLite** (SQLDelight, `open-money.db`). Tables: `accounts`, `transactions`, `categories`, `recurring_rules`, `exchange_rates`, `settings`.
+- **Icons**: Material Icons (`material-icons-extended`), mapped by string key for backup compatibility.
+- **Recurring transactions**: processed when the app is opened or returns to foreground (`ProcessLifecycleOwner`). Idempotent catch-up processing.
 - **Fixed base currency: EUR** in the MVP.
 - **App language: Spanish.**
 

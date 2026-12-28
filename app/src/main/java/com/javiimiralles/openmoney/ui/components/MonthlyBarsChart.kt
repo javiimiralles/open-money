@@ -1,0 +1,161 @@
+package com.javiimiralles.openmoney.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import com.javiimiralles.openmoney.domain.MonthlyDatum
+import com.javiimiralles.openmoney.domain.formatCompactAmount
+import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
+import com.javiimiralles.openmoney.ui.theme.Spacing
+import kotlin.math.max
+import kotlin.math.min
+
+private val PLOT_HEIGHT = 148.dp
+private val LABEL_ROW_HEIGHT = 22.dp
+private val Y_GUTTER = 46.dp
+private val RIGHT_PAD = 6.dp
+private val BAR_GAP = 3.dp
+private const val TICKS = 4
+
+@Composable
+fun MonthlyBarsChart(
+    data: List<MonthlyDatum>,
+    modifier: Modifier = Modifier,
+) {
+    if (data.isEmpty()) return
+
+    val colors = OpenMoneyTheme.colors
+    val typography = OpenMoneyTheme.typography
+    val textMeasurer = rememberTextMeasurer()
+    val axisStyle = typography.axisLabel.copy(color = colors.slate)
+    val maxValue = max(1.0, data.flatMap { listOf(it.income, it.expense, it.investment) }.maxOrNull() ?: 1.0)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(bottom = Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+        ) {
+            LegendDot(label = "Ingresos", color = colors.positive)
+            LegendDot(label = "Gastos", color = colors.negative)
+            LegendDot(label = "Inversiones", color = colors.actionBlue)
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(PLOT_HEIGHT + LABEL_ROW_HEIGHT),
+        ) {
+            val plotHeightPx = PLOT_HEIGHT.toPx()
+            val yGutterPx = Y_GUTTER.toPx()
+            val rightPadPx = RIGHT_PAD.toPx()
+            val barGapPx = BAR_GAP.toPx()
+            val cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
+
+            val plotWidth = (size.width - yGutterPx - rightPadPx).coerceAtLeast(1f)
+            val groupWidth = plotWidth / data.size
+            val barWidth = min(max(groupWidth * 0.18f, 3.dp.toPx()), 12.dp.toPx())
+
+            fun barHeight(value: Double): Float =
+                ((value / maxValue) * (plotHeightPx - 8.dp.toPx())).toFloat().coerceAtLeast(0f)
+
+            for (index in 0 until TICKS) {
+                val tick = (maxValue * index) / (TICKS - 1)
+                val y = plotHeightPx - barHeight(tick)
+                val baseline = index == 0
+                drawLine(
+                    color = if (baseline) colors.slate else colors.paper,
+                    start = Offset(yGutterPx, y),
+                    end = Offset(size.width - rightPadPx, y),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = if (baseline) null else dashEffect,
+                )
+                val measured = textMeasurer.measure(formatCompactAmount(tick), style = axisStyle)
+                drawText(
+                    textLayoutResult = measured,
+                    topLeft = Offset(
+                        x = (yGutterPx - Spacing.xs.toPx() - measured.size.width).coerceAtLeast(0f),
+                        y = y - measured.size.height / 2f,
+                    ),
+                )
+            }
+
+            data.forEachIndexed { index, datum ->
+                val center = yGutterPx + groupWidth * (index + 0.5f)
+                val labelMeasured = textMeasurer.measure(datum.label, style = axisStyle)
+                drawText(
+                    textLayoutResult = labelMeasured,
+                    topLeft = Offset(
+                        x = center - labelMeasured.size.width / 2f,
+                        y = plotHeightPx + 5.dp.toPx(),
+                    ),
+                )
+
+                val incomeH = barHeight(datum.income)
+                val expenseH = barHeight(datum.expense)
+                val investmentH = barHeight(datum.investment)
+
+                drawRoundRect(
+                    color = colors.positive,
+                    topLeft = Offset(center - barWidth * 1.5f - barGapPx, plotHeightPx - incomeH),
+                    size = Size(barWidth, incomeH),
+                    cornerRadius = cornerRadius,
+                )
+                drawRoundRect(
+                    color = colors.negative,
+                    topLeft = Offset(center - barWidth / 2f, plotHeightPx - expenseH),
+                    size = Size(barWidth, expenseH),
+                    cornerRadius = cornerRadius,
+                )
+                drawRoundRect(
+                    color = colors.actionBlue,
+                    topLeft = Offset(center + barWidth / 2f + barGapPx, plotHeightPx - investmentH),
+                    size = Size(barWidth, investmentH),
+                    cornerRadius = cornerRadius,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(label: String, color: Color) {
+    val colors = OpenMoneyTheme.colors
+    val typography = OpenMoneyTheme.typography
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = typography.bodySm,
+            color = colors.graphite,
+        )
+    }
+}

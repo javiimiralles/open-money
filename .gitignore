@@ -1,36 +1,33 @@
-# Dependencies
-node_modules/
-
-# Expo / React Native
-.expo/
-dist/
-web-build/
-*.orig.*
+# Gradle / Android
+.gradle/
+build/
+app/build/
+local.properties
+captures/
+.cxx/
+.externalNativeBuild/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
-*.mobileprovision
-*.orig.*
-.DS_Store
 
-# Native builds
-android/
-ios/
+# Keep Gradle wrapper jar
+!gradle/wrapper/gradle-wrapper.jar
 
 # Logs
 *.log
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# Environment
-.env
-.env.local
 
 # IDE
-.vscode/
 .idea/
+.vscode/
+*.iml
 
-# Test coverage
-coverage/
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,126 @@
+CREATE TABLE recurring_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL CHECK (type IN ('income', 'expense', 'transfer')),
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    destination_account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    notes TEXT,
+    frequency TEXT NOT NULL CHECK (frequency IN ('weekly', 'monthly', 'yearly', 'every_n_days')),
+    interval_days INTEGER,
+    next_execution TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    last_run_date TEXT,
+    fx_rate REAL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    anchor_day INTEGER
+);
+
+listAllWithDetails:
+SELECT
+    r.id,
+    r.type,
+    r.amount,
+    r.currency,
+    r.account_id,
+    r.destination_account_id,
+    r.category_id,
+    r.notes,
+    r.frequency,
+    r.interval_days,
+    r.next_execution,
+    r.active,
+    r.last_run_date,
+    r.fx_rate,
+    r.anchor_day,
+    r.created_at,
+    a.name AS account_name,
+    da.name AS destination_account_name,
+    c.name AS category_name
+FROM recurring_rules r
+JOIN accounts a ON a.id = r.account_id
+LEFT JOIN accounts da ON da.id = r.destination_account_id
+LEFT JOIN categories c ON c.id = r.category_id
+ORDER BY r.next_execution ASC, r.id ASC;
+
+getByIdWithDetails:
+SELECT
+    r.id,
+    r.type,
+    r.amount,
+    r.currency,
+    r.account_id,
+    r.destination_account_id,
+    r.category_id,
+    r.notes,
+    r.frequency,
+    r.interval_days,
+    r.next_execution,
+    r.active,
+    r.last_run_date,
+    r.fx_rate,
+    r.anchor_day,
+    r.created_at,
+    a.name AS account_name,
+    da.name AS destination_account_name,
+    c.name AS category_name
+FROM recurring_rules r
+JOIN accounts a ON a.id = r.account_id
+LEFT JOIN accounts da ON da.id = r.destination_account_id
+LEFT JOIN categories c ON c.id = r.category_id
+WHERE r.id = ?;
+
+listDue:
+SELECT *
+FROM recurring_rules
+WHERE active = 1 AND next_execution <= ?
+ORDER BY next_execution ASC, id ASC;
+
+selectAllRaw:
+SELECT
+    id, type, amount, currency, account_id, destination_account_id, category_id,
+    notes, frequency, interval_days, next_execution, active, last_run_date,
+    fx_rate, anchor_day, created_at
+FROM recurring_rules;
+
+insert:
+INSERT INTO recurring_rules (
+    type, amount, currency, account_id, destination_account_id, category_id,
+    notes, frequency, interval_days, next_execution, active, fx_rate, anchor_day
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertRaw:
+INSERT INTO recurring_rules (
+    id, type, amount, currency, account_id, destination_account_id, category_id,
+    notes, frequency, interval_days, next_execution, active, last_run_date,
+    fx_rate, anchor_day, created_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+update:
+UPDATE recurring_rules
+SET type = ?, amount = ?, currency = ?, account_id = ?, destination_account_id = ?,
+    category_id = ?, notes = ?, frequency = ?, interval_days = ?, next_execution = ?,
+    active = ?, fx_rate = ?, anchor_day = ?
+WHERE id = ?;
+
+setActive:
+UPDATE recurring_rules
+SET active = ?
+WHERE id = ?;
+
+updateSchedule:
+UPDATE recurring_rules
+SET next_execution = ?, last_run_date = ?
+WHERE id = ?;
+
+deleteById:
+DELETE FROM recurring_rules WHERE id = ?;
+
+deleteAll:
+DELETE FROM recurring_rules;
+
+lastInsertRowId:
+SELECT last_insert_rowid() AS id;

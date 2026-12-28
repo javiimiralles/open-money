@@ -1,0 +1,101 @@
+CREATE TABLE accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    identifier TEXT,
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    initial_balance REAL NOT NULL DEFAULT 0,
+    color TEXT,
+    is_primary INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+listWithBalances:
+SELECT
+    a.id,
+    a.name,
+    a.identifier,
+    a.currency,
+    a.initial_balance,
+    a.color,
+    a.is_primary,
+    a.created_at,
+    a.updated_at,
+    a.initial_balance
+        + COALESCE((
+            SELECT SUM(t.amount) FROM transactions t
+            WHERE t.account_id = a.id AND t.type = 'income'
+        ), 0.0)
+        - COALESCE((
+            SELECT SUM(t.amount) FROM transactions t
+            WHERE t.account_id = a.id AND t.type = 'expense'
+        ), 0.0)
+        - COALESCE((
+            SELECT SUM(t.amount) FROM transactions t
+            WHERE t.account_id = a.id AND t.type = 'investment'
+        ), 0.0)
+        - COALESCE((
+            SELECT SUM(t.amount) FROM transactions t
+            WHERE t.account_id = a.id AND t.type = 'transfer'
+        ), 0.0)
+        + COALESCE((
+            SELECT SUM(COALESCE(t.destination_amount, t.amount)) FROM transactions t
+            WHERE t.destination_account_id = a.id AND t.type = 'transfer'
+        ), 0.0)
+        AS balance
+FROM accounts a
+ORDER BY a.is_primary DESC, a.created_at ASC, a.name COLLATE NOCASE ASC;
+
+getById:
+SELECT id, name, identifier, currency, initial_balance, color, is_primary, created_at, updated_at
+FROM accounts
+WHERE id = ?;
+
+selectAllRaw:
+SELECT id, name, identifier, currency, initial_balance, color, is_primary, created_at, updated_at
+FROM accounts;
+
+clearPrimary:
+UPDATE accounts SET is_primary = 0 WHERE is_primary <> 0;
+
+insert:
+INSERT INTO accounts (name, identifier, currency, initial_balance, color, is_primary)
+VALUES (?, ?, ?, ?, ?, ?);
+
+insertRaw:
+INSERT INTO accounts (id, name, identifier, currency, initial_balance, color, is_primary, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+update:
+UPDATE accounts
+SET name = ?, identifier = ?, currency = ?, initial_balance = ?, color = ?, is_primary = ?, updated_at = datetime('now')
+WHERE id = ?;
+
+deleteById:
+DELETE FROM accounts WHERE id = ?;
+
+countPrimary:
+SELECT COUNT(*) AS count FROM accounts WHERE is_primary = 1;
+
+promoteFirstAlphabeticalToPrimary:
+UPDATE accounts
+SET is_primary = 1
+WHERE id = (
+    SELECT id FROM accounts ORDER BY name COLLATE NOCASE LIMIT 1
+);
+
+countTransactionsForAccount:
+SELECT COUNT(*) AS count
+FROM transactions
+WHERE account_id = ? OR destination_account_id = ?;
+
+countActiveRecurringRulesForAccount:
+SELECT COUNT(*) AS count
+FROM recurring_rules
+WHERE active = 1 AND (account_id = ? OR destination_account_id = ?);
+
+deleteAll:
+DELETE FROM accounts;
+
+lastInsertRowId:
+SELECT last_insert_rowid() AS id;

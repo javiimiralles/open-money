@@ -1,0 +1,55 @@
+package com.javiimiralles.openmoney
+
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.javiimiralles.openmoney.ui.navigation.OpenMoneyNavHost
+import com.javiimiralles.openmoney.ui.screens.recurring.RecurringHostViewModel
+import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
+
+class MainActivity : ComponentActivity() {
+    private val appContainer: AppContainer
+        get() = (application as OpenMoneyApp).container
+
+    private val recurringHostViewModel: RecurringHostViewModel by viewModels {
+        RecurringHostViewModel.factory(appContainer.recurringEngine)
+    }
+
+    private val foregroundObserver = object : DefaultLifecycleObserver {
+        override fun onStart(owner: LifecycleOwner) {
+            recurringHostViewModel.runNow()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE),
+        )
+        ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver)
+
+        setContent {
+            OpenMoneyTheme {
+                OpenMoneyNavHost(
+                    container = appContainer,
+                    recurringHostViewModel = recurringHostViewModel,
+                )
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(foregroundObserver)
+        super.onDestroy()
+    }
+}

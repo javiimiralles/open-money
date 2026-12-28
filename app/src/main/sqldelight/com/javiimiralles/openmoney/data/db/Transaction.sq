@@ -1,0 +1,233 @@
+CREATE TABLE transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL CHECK (type IN ('income', 'expense', 'transfer', 'investment')),
+    date TEXT NOT NULL,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    notes TEXT,
+    destination_account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+    destination_amount REAL,
+    fx_rate REAL,
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'recurring')),
+    recurring_rule_id INTEGER REFERENCES recurring_rules(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    recurring_batch_id TEXT
+);
+
+CREATE INDEX idx_transactions_date ON transactions(date);
+CREATE INDEX idx_transactions_account ON transactions(account_id);
+CREATE INDEX idx_transactions_category ON transactions(category_id);
+CREATE INDEX idx_transactions_account_date ON transactions(account_id, date);
+CREATE INDEX idx_transactions_destination_account ON transactions(destination_account_id);
+CREATE INDEX idx_transactions_recurring_batch ON transactions(recurring_batch_id);
+CREATE UNIQUE INDEX idx_transactions_recurring_dedup ON transactions(recurring_rule_id, date) WHERE recurring_rule_id IS NOT NULL;
+
+insert:
+INSERT INTO transactions (
+    type, date, amount, currency, account_id, category_id, notes,
+    destination_account_id, destination_amount, fx_rate,
+    source, recurring_rule_id, recurring_batch_id
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertRaw:
+INSERT INTO transactions (
+    id, type, date, amount, currency, account_id, category_id, notes,
+    destination_account_id, destination_amount, fx_rate,
+    source, recurring_rule_id, created_at, updated_at, recurring_batch_id
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+update:
+UPDATE transactions
+SET type = ?, date = ?, amount = ?, currency = ?, account_id = ?, category_id = ?, notes = ?,
+    destination_account_id = ?, destination_amount = ?, fx_rate = ?, updated_at = datetime('now')
+WHERE id = ?;
+
+deleteById:
+DELETE FROM transactions WHERE id = ?;
+
+deleteByBatch:
+DELETE FROM transactions WHERE recurring_batch_id = ?;
+
+selectChanges:
+SELECT changes() AS changes;
+
+countByBatch:
+SELECT COUNT(*) AS count FROM transactions WHERE recurring_batch_id = ?;
+
+existsForRuleAndDate:
+SELECT id FROM transactions WHERE recurring_rule_id = ? AND date = ? LIMIT 1;
+
+getByIdWithDetails:
+SELECT
+    t.id,
+    t.type,
+    t.date,
+    t.amount,
+    t.currency,
+    t.account_id,
+    t.category_id,
+    t.notes,
+    t.destination_account_id,
+    t.destination_amount,
+    t.fx_rate,
+    t.source,
+    t.recurring_rule_id,
+    t.recurring_batch_id,
+    t.created_at,
+    t.updated_at,
+    a.name AS account_name,
+    c.name AS category_name,
+    da.name AS destination_account_name,
+    da.currency AS destination_currency
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN accounts da ON da.id = t.destination_account_id
+WHERE t.id = ?;
+
+selectAllRaw:
+SELECT
+    id, type, date, amount, currency, account_id, category_id, notes,
+    destination_account_id, destination_amount, fx_rate,
+    source, recurring_rule_id, created_at, updated_at, recurring_batch_id
+FROM transactions;
+
+listFiltered:
+SELECT
+    t.id,
+    t.type,
+    t.date,
+    t.amount,
+    t.currency,
+    t.account_id,
+    t.category_id,
+    t.notes,
+    t.destination_account_id,
+    t.destination_amount,
+    t.fx_rate,
+    t.source,
+    t.recurring_rule_id,
+    t.recurring_batch_id,
+    t.created_at,
+    t.updated_at,
+    a.name AS account_name,
+    c.name AS category_name,
+    da.name AS destination_account_name,
+    da.currency AS destination_currency
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN accounts da ON da.id = t.destination_account_id
+WHERE (:type IS NULL OR t.type = :type)
+  AND (:accountId IS NULL OR t.account_id = :accountId OR t.destination_account_id = :accountId)
+  AND (:categoryId IS NULL OR t.category_id = :categoryId)
+  AND (:fromDate IS NULL OR t.date >= :fromDate)
+  AND (:toDate IS NULL OR t.date <= :toDate)
+  AND (:search IS NULL OR t.notes LIKE ('%' || :search || '%') ESCAPE '\')
+ORDER BY t.date DESC, t.id DESC;
+
+listFilteredPaged:
+SELECT
+    t.id,
+    t.type,
+    t.date,
+    t.amount,
+    t.currency,
+    t.account_id,
+    t.category_id,
+    t.notes,
+    t.destination_account_id,
+    t.destination_amount,
+    t.fx_rate,
+    t.source,
+    t.recurring_rule_id,
+    t.recurring_batch_id,
+    t.created_at,
+    t.updated_at,
+    a.name AS account_name,
+    c.name AS category_name,
+    da.name AS destination_account_name,
+    da.currency AS destination_currency
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN accounts da ON da.id = t.destination_account_id
+WHERE (:type IS NULL OR t.type = :type)
+  AND (:accountId IS NULL OR t.account_id = :accountId OR t.destination_account_id = :accountId)
+  AND (:categoryId IS NULL OR t.category_id = :categoryId)
+  AND (:fromDate IS NULL OR t.date >= :fromDate)
+  AND (:toDate IS NULL OR t.date <= :toDate)
+  AND (:search IS NULL OR t.notes LIKE ('%' || :search || '%') ESCAPE '\')
+ORDER BY t.date DESC, t.id DESC
+LIMIT :limit OFFSET :offset;
+
+countFiltered:
+SELECT COUNT(*) AS count
+FROM transactions t
+WHERE (:type IS NULL OR t.type = :type)
+  AND (:accountId IS NULL OR t.account_id = :accountId OR t.destination_account_id = :accountId)
+  AND (:categoryId IS NULL OR t.category_id = :categoryId)
+  AND (:fromDate IS NULL OR t.date >= :fromDate)
+  AND (:toDate IS NULL OR t.date <= :toDate)
+  AND (:search IS NULL OR t.notes LIKE ('%' || :search || '%') ESCAPE '\');
+
+summarizeFiltered:
+SELECT
+    t.type AS type,
+    t.currency AS currency,
+    COALESCE(SUM(t.amount), 0.0) AS total,
+    COUNT(*) AS count
+FROM transactions t
+WHERE (:type IS NULL OR t.type = :type)
+  AND (:accountId IS NULL OR t.account_id = :accountId OR t.destination_account_id = :accountId)
+  AND (:categoryId IS NULL OR t.category_id = :categoryId)
+  AND (:fromDate IS NULL OR t.date >= :fromDate)
+  AND (:toDate IS NULL OR t.date <= :toDate)
+  AND (:search IS NULL OR t.notes LIKE ('%' || :search || '%') ESCAPE '\')
+GROUP BY t.type, t.currency;
+
+sumTotalsByTypeAndCurrency:
+SELECT
+    t.type AS type,
+    t.currency AS currency,
+    COALESCE(SUM(t.amount), 0.0) AS total
+FROM transactions t
+WHERE t.type IN ('income', 'expense', 'investment')
+  AND t.date >= ? AND t.date <= ?
+GROUP BY t.type, t.currency;
+
+sumMonthlyTotalsByTypeAndCurrency:
+SELECT
+    substr(t.date, 1, 7) AS month,
+    t.type AS type,
+    t.currency AS currency,
+    COALESCE(SUM(t.amount), 0.0) AS total
+FROM transactions t
+WHERE t.type IN ('income', 'expense', 'investment')
+  AND t.date >= ? AND t.date <= ?
+GROUP BY substr(t.date, 1, 7), t.type, t.currency
+ORDER BY month;
+
+sumExpenseTotalsByCategory:
+SELECT
+    t.category_id,
+    c.name AS category_name,
+    t.currency AS currency,
+    COALESCE(SUM(t.amount), 0.0) AS total
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.type = 'expense'
+  AND t.date >= ? AND t.date <= ?
+GROUP BY t.category_id, t.currency
+ORDER BY total DESC;
+
+deleteAll:
+DELETE FROM transactions;
+
+lastInsertRowId:
+SELECT last_insert_rowid() AS id;

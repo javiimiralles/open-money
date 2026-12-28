@@ -1,0 +1,19 @@
+CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+getByKey:
+SELECT value FROM settings WHERE key = ?;
+
+selectAllRaw:
+SELECT key, value FROM settings;
+
+upsert:
+INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?);
+
+deleteByKey:
+DELETE FROM settings WHERE key = ?;
+
+deleteAll:
+DELETE FROM settings;
