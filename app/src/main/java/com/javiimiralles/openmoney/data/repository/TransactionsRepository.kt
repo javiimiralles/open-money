@@ -340,6 +340,7 @@ class TransactionsRepository(
         categoryName = row.category_name,
         destinationAccountName = row.destination_account_name,
         destinationCurrency = row.destination_currency,
+        categoryIcon = row.category_icon,
     )
 
     private fun mapListFiltered(row: ListFiltered) = TransactionWithDetails(
@@ -363,6 +364,7 @@ class TransactionsRepository(
         categoryName = row.category_name,
         destinationAccountName = row.destination_account_name,
         destinationCurrency = row.destination_currency,
+        categoryIcon = row.category_icon,
     )
 
     private fun mapListFilteredPaged(row: ListFilteredPaged) = TransactionWithDetails(
@@ -386,5 +388,6 @@ class TransactionsRepository(
         categoryName = row.category_name,
         destinationAccountName = row.destination_account_name,
         destinationCurrency = row.destination_currency,
+        categoryIcon = row.category_icon,
     )
 }

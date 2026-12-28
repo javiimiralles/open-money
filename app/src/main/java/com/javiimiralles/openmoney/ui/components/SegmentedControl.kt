@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -14,7 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
@@ -27,7 +28,7 @@ data class SegmentedOption<T>(
 @Composable
 fun <T> SegmentedControl(
     options: List<SegmentedOption<T>>,
-    value: T,
+    value: T?,
     onChange: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -35,24 +36,29 @@ fun <T> SegmentedControl(
     val typography = OpenMoneyTheme.typography
 
     Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radii.md))
+            .background(colors.surfaceSubtle)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEach { option ->
             val selected = option.value == value
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(Radii.pill))
-                    .background(if (selected) colors.ink else colors.paper)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(Radii.sm))
+                    .background(if (selected) colors.ink else colors.surfaceSubtle)
                     .clickable { onChange(option.value) }
                     .padding(vertical = Spacing.sm, horizontal = Spacing.xs),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = option.label,
-                    style = typography.bodySmStrong.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                    color = if (selected) colors.white else colors.graphite,
+                    style = if (selected) typography.captionStrong else typography.captionMedium,
+                    color = if (selected) colors.onInk else colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

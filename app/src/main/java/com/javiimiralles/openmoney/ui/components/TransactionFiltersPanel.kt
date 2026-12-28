@@ -10,14 +10,17 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.data.model.TransactionType
+import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
@@ -50,64 +53,74 @@ fun TransactionFiltersPanel(
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
 
-    OpenMoneyCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(text = "Tipo", style = typography.bodySmStrong, color = colors.ink)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    FILTER_TYPE_OPTIONS.forEach { (value, label) ->
-                        val selected = selectedType == value
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(Radii.pill))
-                                .background(if (selected) colors.ink else colors.white)
-                                .border(1.dp, colors.ink, RoundedCornerShape(Radii.pill))
-                                .clickable { onTypeChange(value) }
-                                .padding(vertical = Spacing.xs, horizontal = Spacing.md),
-                        ) {
-                            Text(
-                                text = label,
-                                style = typography.bodySmStrong,
-                                color = if (selected) colors.white else colors.ink,
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(text = "Tipo", style = typography.bodySmMedium, color = colors.textSecondary)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                FILTER_TYPE_OPTIONS.forEach { (value, label) ->
+                    val selected = selectedType == value
+                    val shape = RoundedCornerShape(Radii.pill)
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 38.dp)
+                            .clip(shape)
+                            .background(if (selected) colors.ink else colors.surfaceSubtle, shape)
+                            .then(
+                                if (selected) {
+                                    Modifier
+                                } else {
+                                    Modifier.border(Hairline.width, colors.border, shape)
+                                },
                             )
-                        }
+                            .clickable { onTypeChange(value) }
+                            .padding(vertical = Spacing.xs, horizontal = Spacing.md),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = if (selected) typography.captionStrong else typography.captionMedium,
+                            color = if (selected) colors.onInk else colors.ink,
+                        )
                     }
                 }
             }
-            SelectField(
-                label = "Cuenta",
-                value = accountId ?: 0L,
-                options = accountOptions,
-                onChange = onAccountChange,
-                placeholder = "Todas las cuentas",
+        }
+        SelectField(
+            label = "Cuenta",
+            value = accountId ?: 0L,
+            options = accountOptions,
+            onChange = onAccountChange,
+            placeholder = "Todas las cuentas",
+        )
+        SelectField(
+            label = "Categoría",
+            value = categoryId ?: 0L,
+            options = categoryOptions,
+            onChange = onCategoryChange,
+            placeholder = "Todas las categorías",
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            DateField(
+                label = "Desde",
+                value = fromDate,
+                onChange = onFromDateChange,
+                modifier = Modifier.weight(1f),
             )
-            SelectField(
-                label = "Categoría",
-                value = categoryId ?: 0L,
-                options = categoryOptions,
-                onChange = onCategoryChange,
-                placeholder = "Todas las categorías",
+            DateField(
+                label = "Hasta",
+                value = toDate,
+                onChange = onToDateChange,
+                modifier = Modifier.weight(1f),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                DateField(
-                    label = "Desde",
-                    value = fromDate,
-                    onChange = onFromDateChange,
-                    modifier = Modifier.weight(1f),
-                )
-                DateField(
-                    label = "Hasta",
-                    value = toDate,
-                    onChange = onToDateChange,
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
     }
 }

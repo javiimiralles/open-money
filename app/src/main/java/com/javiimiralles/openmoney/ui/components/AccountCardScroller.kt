@@ -1,6 +1,7 @@
 package com.javiimiralles.openmoney.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -10,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.data.model.AccountListItem
 import com.javiimiralles.openmoney.ui.theme.Spacing
 
-val ACCOUNT_CARD_WIDTH = 176.dp
+val ACCOUNT_CARD_WIDTH = 152.dp
 
 @Composable
 fun AccountCardScroller(
@@ -19,11 +20,13 @@ fun AccountCardScroller(
     modifier: Modifier = Modifier,
     hidden: Boolean = false,
     selectedId: Long? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     onAddAccount: (() -> Unit)? = null,
 ) {
     LazyRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm + 2.dp),
     ) {
         items(accounts, key = { it.id }) { account ->
             AccountCard(

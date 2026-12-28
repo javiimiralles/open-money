@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OpenMoney" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#09090b</item>
+    </style>
+
+    <style name="Theme.OpenMoney.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#09090b</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.OpenMoney</item>
+    </style>
+</resources>

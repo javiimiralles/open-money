@@ -1,24 +1,27 @@
 package com.javiimiralles.openmoney.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.data.model.RecurrenceFrequency
@@ -26,8 +29,8 @@ import com.javiimiralles.openmoney.data.model.RecurringRuleType
 import com.javiimiralles.openmoney.data.model.RecurringRuleWithDetails
 import com.javiimiralles.openmoney.domain.formatDateEs
 import com.javiimiralles.openmoney.domain.formatMoney
+import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
-import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
 
 private fun typeLabel(type: RecurringRuleType): String = when (type) {
@@ -49,64 +52,72 @@ fun RecurringRuleRow(
     onClick: () -> Unit,
     onToggleActive: () -> Unit,
     modifier: Modifier = Modifier,
+    showDivider: Boolean = true,
 ) {
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
-    val shape = RoundedCornerShape(Radii.xl)
     val accountMeta = if (rule.type == RecurringRuleType.TRANSFER) {
         "${rule.accountName} → ${rule.destinationAccountName ?: "?"}"
     } else {
         rule.accountName + (rule.categoryName?.let { " · $it" }.orEmpty())
     }
+    val amountColor = when (rule.type) {
+        RecurringRuleType.INCOME -> colors.positive
+        RecurringRuleType.EXPENSE -> colors.ink
+        RecurringRuleType.TRANSFER -> colors.textSecondary
+    }
+    val formattedAmount = when (rule.type) {
+        RecurringRuleType.INCOME -> "+${formatMoney(rule.amount, rule.currency)}"
+        RecurringRuleType.EXPENSE -> formatMoney(-rule.amount, rule.currency)
+        RecurringRuleType.TRANSFER -> formatMoney(rule.amount, rule.currency)
+    }
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .clickable(onClick = onClick),
-        shape = shape,
-        color = colors.white,
-        shadowElevation = 2.dp,
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(Spacing.xl),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                .defaultMinSize(minHeight = 72.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = Spacing.screen, vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(if (rule.active) 1f else 0.55f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (rule.active) colors.positive else colors.textMuted),
+                    )
+                    Text(
+                        text = accountMeta,
+                        style = typography.bodyMdMedium,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
-                    text = typeLabel(rule.type),
-                    style = typography.bodySmStrong,
-                    color = colors.graphite,
-                )
-                Text(
-                    text = formatMoney(rule.amount, rule.currency),
-                    style = typography.bodyMdStrong,
-                    color = colors.ink,
-                )
-                Text(
-                    text = "${frequencyLabel(rule)} · Próxima: ${formatDateEs(rule.nextExecution)}",
-                    style = typography.bodySm,
-                    color = colors.graphite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = accountMeta,
-                    style = typography.bodySm,
-                    color = colors.graphite,
+                    text = "${typeLabel(rule.type)} · ${frequencyLabel(rule)} · Próx. ${formatDateEs(rule.nextExecution)}",
+                    style = typography.caption,
+                    color = colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!rule.notes.isNullOrBlank()) {
                     Text(
                         text = rule.notes,
-                        style = typography.caption.copy(fontStyle = FontStyle.Italic),
-                        color = colors.slate,
+                        style = typography.caption,
+                        color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -114,44 +125,36 @@ fun RecurringRuleRow(
             }
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radii.pill))
-                        .background(if (rule.active) colors.infoBannerBg else colors.paper)
-                        .then(
-                            if (rule.active) {
-                                Modifier
-                            } else {
-                                Modifier.border(1.dp, colors.slate, RoundedCornerShape(Radii.pill))
-                            },
-                        )
-                        .padding(vertical = Spacing.xs, horizontal = Spacing.md),
-                ) {
-                    Text(
-                        text = if (rule.active) "Activa" else "Pausada",
-                        style = typography.captionStrong,
-                        color = if (rule.active) colors.positiveDeep else colors.graphite,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radii.pill))
-                        .border(1.dp, colors.ink, RoundedCornerShape(Radii.pill))
-                        .clickable(onClick = onToggleActive)
-                        .semantics {
-                            contentDescription = if (rule.active) "Pausar regla" else "Reanudar regla"
-                        }
-                        .padding(vertical = Spacing.xs, horizontal = Spacing.md),
-                ) {
-                    Text(
-                        text = if (rule.active) "Pausar" else "Reanudar",
-                        style = typography.captionStrong,
-                        color = colors.ink,
-                    )
-                }
+                Text(
+                    text = formattedAmount,
+                    style = typography.amountMd,
+                    color = if (rule.active) amountColor else colors.textMuted,
+                    maxLines = 1,
+                )
+                Switch(
+                    checked = rule.active,
+                    onCheckedChange = { onToggleActive() },
+                    modifier = Modifier.semantics {
+                        contentDescription = if (rule.active) "Pausar regla" else "Reanudar regla"
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = colors.ink,
+                        checkedThumbColor = colors.onInk,
+                        uncheckedTrackColor = colors.surfaceSubtle,
+                        uncheckedBorderColor = colors.border,
+                        uncheckedThumbColor = colors.textMuted,
+                    ),
+                )
             }
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = Spacing.screen),
+                thickness = Hairline.width,
+                color = colors.borderSubtle,
+            )
         }
     }
 }

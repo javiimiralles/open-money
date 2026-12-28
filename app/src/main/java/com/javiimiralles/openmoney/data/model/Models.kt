@@ -143,6 +143,7 @@ data class TransactionWithDetails(
     val categoryName: String?,
     val destinationAccountName: String?,
     val destinationCurrency: String?,
+    val categoryIcon: String? = null,
 )
 
 sealed interface TransactionInput {

@@ -82,6 +82,7 @@ SELECT
     t.updated_at,
     a.name AS account_name,
     c.name AS category_name,
+    c.icon AS category_icon,
     da.name AS destination_account_name,
     da.currency AS destination_currency
 FROM transactions t
@@ -117,6 +118,7 @@ SELECT
     t.updated_at,
     a.name AS account_name,
     c.name AS category_name,
+    c.icon AS category_icon,
     da.name AS destination_account_name,
     da.currency AS destination_currency
 FROM transactions t
@@ -151,6 +153,7 @@ SELECT
     t.updated_at,
     a.name AS account_name,
     c.name AS category_name,
+    c.icon AS category_icon,
     da.name AS destination_account_name,
     da.currency AS destination_currency
 FROM transactions t

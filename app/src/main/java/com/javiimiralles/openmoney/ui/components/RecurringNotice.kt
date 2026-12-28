@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,60 +36,58 @@ fun RecurringNotice(
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
     val label = if (count == 1) {
-        "Se ha aplicado 1 movimiento recurrente"
+        "Se aplicó 1 movimiento recurrente"
     } else {
-        "Se han aplicado $count movimientos recurrentes"
+        "Se aplicaron $count movimientos recurrentes"
     }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Radii.xl),
+        shape = RoundedCornerShape(Radii.md),
         color = colors.ink,
-        shadowElevation = 4.dp,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(Spacing.lg),
+                .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Text(
                 text = label,
-                style = typography.bodySmStrong,
-                color = colors.white,
+                style = typography.bodySmMedium,
+                color = colors.onInk,
                 modifier = Modifier.weight(1f),
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(Radii.sm))
+                    .background(colors.onInk)
+                    .clickable(onClick = onUndo)
+                    .padding(horizontal = Spacing.md),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radii.pill))
-                        .background(colors.white)
-                        .clickable(onClick = onUndo)
-                        .padding(vertical = Spacing.xs, horizontal = Spacing.md),
-                ) {
-                    Text(
-                        text = "Deshacer",
-                        style = typography.bodySmStrong,
-                        color = colors.ink,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clickable(onClick = onDismiss)
-                        .semantics { contentDescription = "Cerrar aviso" }
-                        .padding(Spacing.xs),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = null,
-                        tint = colors.white,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                Text(
+                    text = "Deshacer",
+                    style = typography.captionStrong,
+                    color = colors.ink,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(Radii.sm))
+                    .clickable(onClick = onDismiss)
+                    .semantics { contentDescription = "Cerrar aviso" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = colors.onInk,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

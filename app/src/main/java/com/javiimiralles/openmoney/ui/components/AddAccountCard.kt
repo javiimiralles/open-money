@@ -36,43 +36,43 @@ fun AddAccountCard(
 ) {
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
-    val shape = RoundedCornerShape(Radii.xl)
-    val strokeColor = colors.slate
+    val shape = RoundedCornerShape(Radii.md)
+    val strokeColor = colors.border
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 128.dp)
+            .defaultMinSize(minHeight = 96.dp)
             .clip(shape)
-            .background(colors.white, shape)
+            .background(colors.canvas, shape)
             .drawBehind {
-                val strokeWidth = 2.dp.toPx()
-                val radius = Radii.xl.toPx()
+                val strokeWidth = 1.5.dp.toPx()
+                val radius = Radii.md.toPx()
                 drawRoundRect(
                     color = strokeColor,
                     cornerRadius = CornerRadius(radius, radius),
                     style = Stroke(
                         width = strokeWidth,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f),
                     ),
                 )
             }
             .clickable(onClick = onClick)
             .semantics { contentDescription = "Añadir cuenta" }
-            .padding(Spacing.xl),
+            .padding(Spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically),
     ) {
         Icon(
             imageVector = Icons.Rounded.Add,
             contentDescription = null,
-            tint = colors.ink,
-            modifier = Modifier.size(24.dp),
+            tint = colors.textSecondary,
+            modifier = Modifier.size(20.dp),
         )
         Text(
-            text = "Añadir cuenta",
-            style = typography.bodyMdStrong,
-            color = colors.ink,
+            text = "Nueva cuenta",
+            style = typography.captionStrong,
+            color = colors.textSecondary,
             textAlign = TextAlign.Center,
         )
     }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -35,17 +34,20 @@ import com.javiimiralles.openmoney.data.model.CategoryKind
 import com.javiimiralles.openmoney.ui.components.ButtonVariant
 import com.javiimiralles.openmoney.ui.components.OpenMoneyButton
 import com.javiimiralles.openmoney.ui.components.OpenMoneyTextField
+import com.javiimiralles.openmoney.ui.components.SegmentedControl
+import com.javiimiralles.openmoney.ui.components.SegmentedOption
 import com.javiimiralles.openmoney.ui.icons.CATEGORY_ICONS
 import com.javiimiralles.openmoney.ui.icons.resolveCategoryIcon
 import com.javiimiralles.openmoney.ui.screens.account.DeleteCheckResult
+import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
 
-private val CATEGORY_KINDS = listOf(
-    CategoryKind.EXPENSE to "Gasto",
-    CategoryKind.INCOME to "Ingreso",
-    CategoryKind.INVESTMENT to "Inversión",
+private val CATEGORY_KIND_OPTIONS = listOf(
+    SegmentedOption("Gasto", CategoryKind.EXPENSE),
+    SegmentedOption("Ingreso", CategoryKind.INCOME),
+    SegmentedOption("Inversión", CategoryKind.INVESTMENT),
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -67,10 +69,10 @@ fun CategoryFormScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.paper)
+            .background(colors.canvas)
             .verticalScroll(rememberScrollState())
             .imePadding()
-            .padding(Spacing.xl),
+            .padding(horizontal = Spacing.screen, vertical = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         OpenMoneyTextField(
@@ -82,19 +84,35 @@ fun CategoryFormScreen(
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(text = "Icono", style = typography.bodySmStrong, color = colors.ink)
+            Text(text = "Tipo", style = typography.bodySmMedium, color = colors.textSecondary)
+            SegmentedControl(
+                options = CATEGORY_KIND_OPTIONS,
+                value = uiState.kind,
+                onChange = onKindChange,
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(text = "Icono", style = typography.bodySmMedium, color = colors.textSecondary)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 CATEGORY_ICONS.forEach { key ->
                     val selected = uiState.icon == key
+                    val shape = RoundedCornerShape(Radii.md)
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) colors.ink else colors.white)
-                            .border(1.dp, colors.ink, CircleShape)
+                            .size(48.dp)
+                            .clip(shape)
+                            .background(if (selected) colors.ink else colors.surfaceSubtle, shape)
+                            .then(
+                                if (selected) {
+                                    Modifier
+                                } else {
+                                    Modifier.border(Hairline.width, colors.border, shape)
+                                },
+                            )
                             .clickable { onIconChange(if (selected) null else key) }
                             .semantics { contentDescription = key },
                         contentAlignment = Alignment.Center,
@@ -102,8 +120,8 @@ fun CategoryFormScreen(
                         Icon(
                             imageVector = resolveCategoryIcon(key),
                             contentDescription = null,
-                            tint = if (selected) colors.white else colors.ink,
-                            modifier = Modifier.size(22.dp),
+                            tint = if (selected) colors.onInk else colors.ink,
+                            modifier = Modifier.size(21.dp),
                         )
                     }
                 }
@@ -111,70 +129,55 @@ fun CategoryFormScreen(
             Text(
                 text = "Toca un icono para elegirlo; tócalo de nuevo para quitarlo.",
                 style = typography.caption,
-                color = colors.slate,
+                color = colors.textMuted,
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(text = "Tipo", style = typography.bodySmStrong, color = colors.ink)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                CATEGORY_KINDS.forEach { (kind, label) ->
-                    val selected = uiState.kind == kind
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radii.pill))
-                            .background(if (selected) colors.ink else colors.paper)
-                            .border(1.dp, colors.ink, RoundedCornerShape(Radii.pill))
-                            .clickable { onKindChange(kind) }
-                            .padding(vertical = Spacing.sm, horizontal = Spacing.lg),
-                    ) {
-                        Text(
-                            text = label,
-                            style = typography.bodySmStrong,
-                            color = if (selected) colors.white else colors.ink,
-                        )
-                    }
-                }
-            }
-        }
-
-        OpenMoneyButton(
-            label = if (uiState.isEditing) "Guardar cambios" else "Crear categoría",
-            loading = uiState.saving,
-            onClick = onSave,
-        )
-
-        if (uiState.isEditing) {
+        Column(
+            modifier = Modifier.padding(top = Spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
             OpenMoneyButton(
-                label = "Eliminar categoría",
-                variant = ButtonVariant.Tertiary,
-                loading = uiState.deleting,
-                onClick = { onRequestDelete { deleteDialog = it } },
+                label = if (uiState.isEditing) "Guardar cambios" else "Crear categoría",
+                loading = uiState.saving,
+                onClick = onSave,
             )
+            if (uiState.isEditing) {
+                OpenMoneyButton(
+                    label = "Eliminar categoría",
+                    variant = ButtonVariant.Destructive,
+                    loading = uiState.deleting,
+                    onClick = { onRequestDelete { deleteDialog = it } },
+                )
+            }
         }
     }
 
     when (val dialog = deleteDialog) {
         is DeleteCheckResult.Blocked -> AlertDialog(
             onDismissRequest = { deleteDialog = null },
-            title = { Text("No se puede eliminar la categoría") },
+            containerColor = colors.surfaceElevated,
+            titleContentColor = colors.ink,
+            textContentColor = colors.textSecondary,
+            title = { Text("No se puede eliminar la categoría", style = typography.topBarTitle) },
             text = {
                 Text(
                     "La categoría está en uso por ${dialog.recurringRules} regla(s) recurrente(s) activa(s). Reasigna o elimina esas reglas antes de borrarla.",
+                    style = typography.bodySm,
                 )
             },
             confirmButton = {
                 TextButton(onClick = { deleteDialog = null }) {
-                    Text("Entendido", color = colors.ink)
+                    Text("Entendido", style = typography.bodySmStrong, color = colors.ink)
                 }
             },
         )
         is DeleteCheckResult.Confirm -> AlertDialog(
             onDismissRequest = { deleteDialog = null },
-            title = { Text("Eliminar categoría") },
+            containerColor = colors.surfaceElevated,
+            titleContentColor = colors.ink,
+            textContentColor = colors.textSecondary,
+            title = { Text("Eliminar categoría", style = typography.topBarTitle) },
             text = {
                 Text(
                     if (dialog.transactions > 0) {
@@ -182,6 +185,7 @@ fun CategoryFormScreen(
                     } else {
                         "¿Eliminar esta categoría?"
                     },
+                    style = typography.bodySm,
                 )
             },
             confirmButton = {
@@ -191,12 +195,12 @@ fun CategoryFormScreen(
                         onConfirmDelete()
                     },
                 ) {
-                    Text("Eliminar", color = colors.negativeDeep)
+                    Text("Eliminar", style = typography.bodySmStrong, color = colors.negative)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteDialog = null }) {
-                    Text("Cancelar", color = colors.ink)
+                    Text("Cancelar", style = typography.bodySmMedium, color = colors.textSecondary)
                 }
             },
         )

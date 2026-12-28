@@ -2,26 +2,21 @@ package com.javiimiralles.openmoney.ui.screens.transaction
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.SouthWest
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,34 +27,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.data.model.TransactionType
 import com.javiimiralles.openmoney.ui.components.AccountCardScroller
 import com.javiimiralles.openmoney.ui.components.ButtonVariant
+import com.javiimiralles.openmoney.ui.components.CardVariant
 import com.javiimiralles.openmoney.ui.components.DateField
 import com.javiimiralles.openmoney.ui.components.OpenMoneyButton
+import com.javiimiralles.openmoney.ui.components.OpenMoneyCard
 import com.javiimiralles.openmoney.ui.components.OpenMoneyTextField
+import com.javiimiralles.openmoney.ui.components.SegmentedControl
+import com.javiimiralles.openmoney.ui.components.SegmentedOption
 import com.javiimiralles.openmoney.ui.components.SelectField
 import com.javiimiralles.openmoney.ui.components.SelectOption
+import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
 
-private data class TypeOption(
-    val type: TransactionType,
-    val label: String,
-    val icon: ImageVector,
-)
-
-private val TYPE_OPTIONS = listOf(
-    TypeOption(TransactionType.INCOME, "Ingreso", Icons.Rounded.NorthEast),
-    TypeOption(TransactionType.EXPENSE, "Gasto", Icons.Rounded.SouthWest),
-    TypeOption(TransactionType.INVESTMENT, "Inversión", Icons.AutoMirrored.Rounded.TrendingUp),
-    TypeOption(TransactionType.TRANSFER, "Transferencia", Icons.Rounded.SwapHoriz),
+private val TYPE_SEGMENT_OPTIONS = listOf(
+    SegmentedOption("Gasto", TransactionType.EXPENSE),
+    SegmentedOption("Ingreso", TransactionType.INCOME),
+    SegmentedOption("Inversión", TransactionType.INVESTMENT),
+    SegmentedOption("Transf.", TransactionType.TRANSFER),
 )
 
 @Composable
@@ -81,127 +74,130 @@ fun TransactionFormScreen(
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val selectedAccountCurrency = uiState.accountCards
+        .firstOrNull { it.id == uiState.values.accountId }
+        ?.currency ?: "EUR"
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.paper)
+            .background(colors.canvas)
             .verticalScroll(rememberScrollState())
             .imePadding()
-            .padding(Spacing.xl),
+            .padding(vertical = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(text = "Tipo", style = typography.bodySmStrong, color = colors.ink)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                TYPE_OPTIONS.forEach { option ->
-                    val selected = uiState.values.type == option.type
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(Radii.pill))
-                            .background(if (selected) colors.ink else colors.paper)
-                            .border(1.dp, colors.ink, RoundedCornerShape(Radii.pill))
-                            .clickable { onTypeChange(option.type) }
-                            .semantics { contentDescription = option.label }
-                            .padding(vertical = Spacing.md),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = option.icon,
-                            contentDescription = null,
-                            tint = if (selected) colors.white else colors.ink,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        DateField(
-            label = "Fecha",
-            value = uiState.values.date,
-            onChange = { iso -> if (iso != null) onDateChange(iso) },
-            clearable = false,
+        SegmentedControl(
+            options = TYPE_SEGMENT_OPTIONS,
+            value = uiState.values.type,
+            onChange = onTypeChange,
+            modifier = Modifier.padding(horizontal = Spacing.screen),
         )
 
-        OpenMoneyTextField(
-            label = "Importe",
+        HeroAmountInput(
             value = uiState.values.amount,
+            currency = selectedAccountCurrency,
             onValueChange = onAmountChange,
-            placeholder = "0,00",
-            keyboardType = KeyboardType.Decimal,
             error = uiState.errors.amount,
+            modifier = Modifier.padding(horizontal = Spacing.screen),
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
                 text = if (uiState.values.type == TransactionType.TRANSFER) "Cuenta de origen" else "Cuenta",
-                style = typography.bodySmStrong,
-                color = colors.ink,
+                style = typography.bodySmMedium,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(horizontal = Spacing.screen),
             )
             if (uiState.accountCards.isNotEmpty()) {
                 AccountCardScroller(
                     accounts = uiState.accountCards,
                     selectedId = uiState.values.accountId,
+                    contentPadding = PaddingValues(horizontal = Spacing.screen),
                     onAccountClick = onAccountChange,
                 )
             } else {
-                Text(
-                    text = "Todavía no tienes cuentas. Crea la primera desde el Panel.",
-                    style = typography.bodyMd,
-                    color = colors.graphite,
-                )
+                Box(modifier = Modifier.padding(horizontal = Spacing.screen)) {
+                    OpenMoneyCard(variant = CardVariant.Tonal) {
+                        Text(
+                            text = "Todavía no tienes cuentas. Crea la primera desde el Panel.",
+                            style = typography.bodySm,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
             }
             if (uiState.errors.accountId != null) {
-                Text(text = uiState.errors.accountId, style = typography.caption, color = colors.negativeDarkest)
+                Text(
+                    text = uiState.errors.accountId,
+                    style = typography.caption,
+                    color = colors.negative,
+                    modifier = Modifier.padding(horizontal = Spacing.screen),
+                )
             }
         }
 
         if (uiState.values.type == TransactionType.TRANSFER) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(text = "Cuenta de destino", style = typography.bodySmStrong, color = colors.ink)
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(
+                    text = "Cuenta de destino",
+                    style = typography.bodySmMedium,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = Spacing.screen),
+                )
                 if (uiState.accountCards.isNotEmpty()) {
                     AccountCardScroller(
                         accounts = uiState.accountCards,
                         selectedId = uiState.values.destinationAccountId,
+                        contentPadding = PaddingValues(horizontal = Spacing.screen),
                         onAccountClick = onDestinationAccountChange,
                     )
                 } else {
-                    Text(
-                        text = "Todavía no tienes cuentas. Crea la primera desde el Panel.",
-                        style = typography.bodyMd,
-                        color = colors.graphite,
-                    )
+                    Box(modifier = Modifier.padding(horizontal = Spacing.screen)) {
+                        OpenMoneyCard(variant = CardVariant.Tonal) {
+                            Text(
+                                text = "Todavía no tienes cuentas. Crea la primera desde el Panel.",
+                                style = typography.bodySm,
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
                 }
                 if (uiState.errors.destinationAccountId != null) {
                     Text(
                         text = uiState.errors.destinationAccountId,
                         style = typography.caption,
-                        color = colors.negativeDarkest,
+                        color = colors.negative,
+                        modifier = Modifier.padding(horizontal = Spacing.screen),
                     )
                 }
             }
             if (uiState.isCrossCurrency) {
-                OpenMoneyTextField(
-                    label = "Tasa de cambio",
-                    value = uiState.values.fxRate,
-                    onValueChange = onFxRateChange,
-                    placeholder = "1,00",
-                    keyboardType = KeyboardType.Decimal,
-                    error = uiState.errors.fxRate,
-                )
-                OpenMoneyTextField(
-                    label = "Importe de destino",
-                    value = uiState.values.destinationAmount,
-                    onValueChange = onDestinationAmountChange,
-                    placeholder = "0,00",
-                    keyboardType = KeyboardType.Decimal,
-                    error = uiState.errors.destinationAmount,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.screen),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    OpenMoneyTextField(
+                        label = "Tasa de cambio",
+                        value = uiState.values.fxRate,
+                        onValueChange = onFxRateChange,
+                        placeholder = "1,00",
+                        keyboardType = KeyboardType.Decimal,
+                        error = uiState.errors.fxRate,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OpenMoneyTextField(
+                        label = "Importe destino",
+                        value = uiState.values.destinationAmount,
+                        onValueChange = onDestinationAmountChange,
+                        placeholder = "0,00",
+                        keyboardType = KeyboardType.Decimal,
+                        error = uiState.errors.destinationAmount,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         } else {
             SelectField(
@@ -209,37 +205,56 @@ fun TransactionFormScreen(
                 value = uiState.values.categoryId,
                 options = listOf(SelectOption("Sin categoría", 0L)) + uiState.categoryOptions,
                 onChange = onCategoryChange,
+                modifier = Modifier.padding(horizontal = Spacing.screen),
             )
         }
+
+        DateField(
+            label = "Fecha",
+            value = uiState.values.date,
+            onChange = { iso -> if (iso != null) onDateChange(iso) },
+            clearable = false,
+            modifier = Modifier.padding(horizontal = Spacing.screen),
+        )
 
         OpenMoneyTextField(
             label = "Notas (opcional)",
             value = uiState.values.notes,
             onValueChange = onNotesChange,
             placeholder = "Ej. Supermercado semanal",
+            modifier = Modifier.padding(horizontal = Spacing.screen),
         )
 
-        OpenMoneyButton(
-            label = if (uiState.isEditing) "Guardar cambios" else "Guardar movimiento",
-            loading = uiState.saving,
-            onClick = onSave,
-        )
-
-        if (uiState.isEditing) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = Spacing.screen)
+                .padding(top = Spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
             OpenMoneyButton(
-                label = "Eliminar movimiento",
-                variant = ButtonVariant.Tertiary,
-                loading = uiState.deleting,
-                onClick = { showDeleteConfirm = true },
+                label = if (uiState.isEditing) "Guardar cambios" else "Guardar movimiento",
+                loading = uiState.saving,
+                onClick = onSave,
             )
+            if (uiState.isEditing) {
+                OpenMoneyButton(
+                    label = "Eliminar movimiento",
+                    variant = ButtonVariant.Destructive,
+                    loading = uiState.deleting,
+                    onClick = { showDeleteConfirm = true },
+                )
+            }
         }
     }
 
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Eliminar movimiento") },
-            text = { Text("¿Eliminar este movimiento?") },
+            containerColor = colors.surfaceElevated,
+            titleContentColor = colors.ink,
+            textContentColor = colors.textSecondary,
+            title = { Text("Eliminar movimiento", style = typography.topBarTitle) },
+            text = { Text("¿Eliminar este movimiento de forma permanente?", style = typography.bodySm) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -247,14 +262,82 @@ fun TransactionFormScreen(
                         onConfirmDelete()
                     },
                 ) {
-                    Text("Eliminar", color = colors.negativeDeep)
+                    Text("Eliminar", style = typography.bodySmStrong, color = colors.negative)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancelar", color = colors.ink)
+                    Text("Cancelar", style = typography.bodySmMedium, color = colors.textSecondary)
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun HeroAmountInput(
+    value: String,
+    currency: String,
+    onValueChange: (String) -> Unit,
+    error: String?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OpenMoneyTheme.colors
+    val typography = OpenMoneyTheme.typography
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(Radii.lg)
+    val borderColor = when {
+        error != null -> colors.negative
+        focused -> colors.ink
+        else -> colors.border
+    }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text(text = "Importe", style = typography.bodySmMedium, color = colors.textSecondary)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = typography.headlineAmount.copy(color = colors.ink),
+            cursorBrush = SolidColor(colors.ink),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused },
+            decorationBox = { innerTextField ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(colors.surfaceSubtle, shape)
+                        .border(if (focused || error != null) 1.5.dp else Hairline.width, borderColor, shape)
+                        .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = "0,00",
+                                style = typography.headlineAmount,
+                                color = colors.textMuted,
+                            )
+                        }
+                        innerTextField()
+                    }
+                    Text(
+                        text = currency,
+                        style = typography.sectionTitle,
+                        color = colors.textMuted,
+                    )
+                }
+            },
+        )
+        if (error != null) {
+            Text(text = error, style = typography.caption, color = colors.negative)
+        }
     }
 }

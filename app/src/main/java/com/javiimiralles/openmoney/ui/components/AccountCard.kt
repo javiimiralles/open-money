@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,16 +24,133 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.data.model.AccountListItem
 import com.javiimiralles.openmoney.domain.MONEY_MASK
 import com.javiimiralles.openmoney.domain.formatMoney
+import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
 import com.javiimiralles.openmoney.ui.theme.parseComposeColor
-import com.javiimiralles.openmoney.ui.theme.pickReadableText
+
+@Composable
+fun AccountListRow(
+    account: AccountListItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    hidden: Boolean = false,
+    showDivider: Boolean = true,
+) {
+    val colors = OpenMoneyTheme.colors
+    val typography = OpenMoneyTheme.typography
+    val dotColor = account.color?.let(::parseComposeColor) ?: colors.ink
+    val showEurEquivalent = account.currency != "EUR"
+    val subtitle = buildString {
+        if (!account.identifier.isNullOrBlank()) {
+            append(account.identifier)
+        } else if (showEurEquivalent) {
+            append(if (hidden) MONEY_MASK else formatMoney(account.balance, account.currency))
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = Spacing.lg, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Text(
+                        text = account.name,
+                        style = typography.bodyMdMedium,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (account.isPrimary) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = "Cuenta principal",
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        text = subtitle,
+                        style = typography.caption,
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+            ) {
+                Text(
+                    text = if (hidden) {
+                        MONEY_MASK
+                    } else if (showEurEquivalent) {
+                        formatMoney(account.eurEquivalent, "EUR")
+                    } else {
+                        formatMoney(account.balance, account.currency)
+                    },
+                    style = typography.amountMd,
+                    color = colors.ink,
+                    maxLines = 1,
+                    textAlign = TextAlign.End,
+                )
+                if (showEurEquivalent && !account.identifier.isNullOrBlank()) {
+                    Text(
+                        text = if (hidden) MONEY_MASK else formatMoney(account.balance, account.currency),
+                        style = typography.caption.copy(fontFeatureSettings = "tnum"),
+                        color = if (account.rateMissing) colors.warning else colors.textMuted,
+                        maxLines = 1,
+                        textAlign = TextAlign.End,
+                    )
+                } else if (showEurEquivalent && account.rateMissing) {
+                    Text(
+                        text = "Tasa 1:1",
+                        style = typography.caption,
+                        color = colors.warning,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = Spacing.lg),
+                thickness = Hairline.width,
+                color = colors.border,
+            )
+        }
+    }
+}
 
 @Composable
 fun AccountCard(
@@ -44,23 +162,22 @@ fun AccountCard(
 ) {
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
-    val bgColor = account.color?.let(::parseComposeColor) ?: colors.white
-    val readable = if (account.color != null) pickReadableText(account.color) else null
-    val primaryText = readable?.primary ?: colors.ink
-    val secondaryText = readable?.secondary ?: colors.slate
+    val dotColor = account.color?.let(::parseComposeColor) ?: colors.ink
+    val shape = RoundedCornerShape(Radii.md)
     val showEurEquivalent = account.currency != "EUR"
-    val shape = RoundedCornerShape(Radii.xl)
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 128.dp)
+            .defaultMinSize(minHeight = 96.dp)
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
-        color = bgColor,
-        shadowElevation = 2.dp,
-        border = if (selected) BorderStroke(2.dp, colors.ink) else null,
+        color = if (selected) colors.canvas else colors.surfaceSubtle,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else Hairline.width,
+            color = if (selected) colors.ink else colors.border,
+        ),
     ) {
         Box {
             if (selected) {
@@ -68,88 +185,66 @@ fun AccountCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(Spacing.sm)
+                        .size(20.dp)
                         .clip(CircleShape)
-                        .background(colors.ink)
-                        .padding(Spacing.xxs),
+                        .background(colors.ink),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = "Seleccionada",
-                        tint = colors.white,
-                        modifier = Modifier.size(16.dp),
+                        tint = colors.onInk,
+                        modifier = Modifier.size(13.dp),
                     )
                 }
             }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 128.dp)
-                    .padding(Spacing.xl),
-                verticalArrangement = Arrangement.SpaceBetween,
+                    .defaultMinSize(minHeight = 96.dp)
+                    .padding(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        Text(
-                            text = account.name,
-                            style = typography.bodyMdStrong,
-                            color = primaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (account.isPrimary) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(primaryText)
-                                    .padding(Spacing.xxs),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = "Cuenta principal",
-                                    tint = bgColor,
-                                    modifier = Modifier.size(12.dp),
-                                )
-                            }
-                        }
-                    }
-                    if (!account.identifier.isNullOrBlank()) {
-                        Text(
-                            text = account.identifier,
-                            style = typography.caption,
-                            color = secondaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    modifier = Modifier.padding(end = if (selected) Spacing.xl else 0.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(dotColor),
+                    )
+                    Text(
+                        text = account.name,
+                        style = typography.bodySmStrong,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     Text(
                         text = if (hidden) MONEY_MASK else formatMoney(account.balance, account.currency),
-                        style = typography.displayXs,
-                        color = primaryText,
+                        style = typography.amountMd,
+                        color = colors.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (showEurEquivalent) {
-                        val equiv = if (hidden) {
-                            "≈ $MONEY_MASK"
-                        } else {
-                            "≈ ${formatMoney(account.eurEquivalent, "EUR")}" +
-                                if (account.rateMissing) " · tasa no disponible" else ""
-                        }
-                        Text(
-                            text = equiv,
-                            style = typography.caption,
-                            color = secondaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    val secondaryLine = when {
+                        showEurEquivalent -> if (hidden) "≈ $MONEY_MASK" else "≈ ${formatMoney(account.eurEquivalent, "EUR")}"
+                        !account.identifier.isNullOrBlank() -> account.identifier
+                        else -> " "
                     }
+                    Text(
+                        text = secondaryLine,
+                        style = typography.caption.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

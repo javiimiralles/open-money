@@ -1,21 +1,30 @@
 package com.javiimiralles.openmoney.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,8 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.javiimiralles.openmoney.ui.icons.resolveCategoryIcon
+import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
@@ -38,6 +47,7 @@ data class SelectOption<T>(
     val iconKey: String? = null,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SelectField(
     label: String,
@@ -50,23 +60,24 @@ fun <T> SelectField(
 ) {
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
-    var expanded by remember { mutableStateOf(false) }
+    var sheetOpen by remember { mutableStateOf(false) }
     val selected = options.firstOrNull { it.value == value }
-    val shape = RoundedCornerShape(Radii.xl)
-    val borderColor = if (error != null) colors.negative else colors.slate
+    val shape = RoundedCornerShape(Radii.md)
+    val borderColor = if (error != null) colors.negative else colors.border
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Text(text = label, style = typography.bodySmStrong, color = colors.ink)
+        Text(text = label, style = typography.bodySmMedium, color = colors.textSecondary)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clip(shape)
-                .background(colors.white, shape)
-                .border(1.dp, borderColor, shape)
-                .clickable { expanded = !expanded }
+                .background(colors.surfaceSubtle, shape)
+                .border(Hairline.width, borderColor, shape)
+                .clickable { sheetOpen = true }
                 .padding(vertical = Spacing.sm, horizontal = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -76,64 +87,109 @@ fun <T> SelectField(
                     imageVector = resolveCategoryIcon(selected.iconKey),
                     contentDescription = null,
                     tint = colors.ink,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Text(
                 text = selected?.label ?: placeholder,
-                style = typography.bodyMd.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                color = if (selected != null) colors.ink else colors.slate,
+                style = typography.bodyMd,
+                color = if (selected != null) colors.ink else colors.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
-                tint = colors.ink,
+                tint = colors.textMuted,
                 modifier = Modifier.size(20.dp),
             )
         }
         if (error != null) {
-            Text(text = error, style = typography.caption, color = colors.negativeDarkest)
+            Text(text = error, style = typography.caption, color = colors.negative)
         }
-        AnimatedVisibility(visible = expanded) {
+    }
+
+    if (sheetOpen) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { sheetOpen = false },
+            sheetState = sheetState,
+            containerColor = colors.canvas,
+            contentColor = colors.ink,
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(shape)
-                    .border(1.dp, colors.slate, shape),
+                    .navigationBarsPadding(),
             ) {
-                options.forEach { option ->
-                    val isSelected = option.value == value
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(if (isSelected) colors.infoBannerBg else colors.white)
-                            .clickable {
-                                onChange(option.value)
-                                expanded = false
+                Text(
+                    text = label,
+                    style = typography.topBarTitle,
+                    color = colors.ink,
+                    modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+                )
+                HorizontalDivider(thickness = Hairline.width, color = colors.border)
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                ) {
+                    itemsIndexed(options) { index, option ->
+                        val isSelected = option.value == value
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 52.dp)
+                                .background(if (isSelected) colors.surfaceSubtle else colors.canvas)
+                                .clickable {
+                                    onChange(option.value)
+                                    sheetOpen = false
+                                }
+                                .padding(horizontal = Spacing.screen, vertical = Spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                        ) {
+                            if (option.iconKey != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(Radii.sm))
+                                        .background(if (isSelected) colors.canvas else colors.surfaceSubtle),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = resolveCategoryIcon(option.iconKey),
+                                        contentDescription = null,
+                                        tint = colors.ink,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
-                            .padding(vertical = Spacing.sm, horizontal = Spacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        if (option.iconKey != null) {
-                            Icon(
-                                imageVector = resolveCategoryIcon(option.iconKey),
-                                contentDescription = null,
-                                tint = colors.ink,
-                                modifier = Modifier.size(20.dp),
+                            Text(
+                                text = option.label,
+                                style = if (isSelected) typography.bodyMdStrong else typography.bodyMd,
+                                color = colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = "Seleccionado",
+                                    tint = colors.ink,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        if (index < options.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = Spacing.screen),
+                                thickness = Hairline.width,
+                                color = colors.borderSubtle,
                             )
                         }
-                        Text(
-                            text = option.label,
-                            style = (if (isSelected) typography.bodyMdStrong else typography.bodyMd)
-                                .copy(fontSize = 14.sp, lineHeight = 20.sp),
-                            color = colors.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }

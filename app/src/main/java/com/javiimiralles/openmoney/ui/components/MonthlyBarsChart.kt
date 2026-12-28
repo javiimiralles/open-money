@@ -20,7 +20,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -28,13 +27,17 @@ import com.javiimiralles.openmoney.domain.MonthlyDatum
 import com.javiimiralles.openmoney.domain.formatCompactAmount
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Spacing
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
-private val PLOT_HEIGHT = 148.dp
-private val LABEL_ROW_HEIGHT = 22.dp
+private val PLOT_HEIGHT = 156.dp
+private val LABEL_ROW_HEIGHT = 24.dp
 private val Y_GUTTER = 46.dp
-private val RIGHT_PAD = 6.dp
+private val RIGHT_PAD = 4.dp
 private val BAR_GAP = 3.dp
 private const val TICKS = 4
 
@@ -48,8 +51,9 @@ fun MonthlyBarsChart(
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
     val textMeasurer = rememberTextMeasurer()
-    val axisStyle = typography.axisLabel.copy(color = colors.slate)
-    val maxValue = max(1.0, data.flatMap { listOf(it.income, it.expense, it.investment) }.maxOrNull() ?: 1.0)
+    val axisStyle = typography.axisLabel.copy(color = colors.textMuted)
+    val rawMax = max(1.0, data.flatMap { listOf(it.income, it.expense, it.investment) }.maxOrNull() ?: 1.0)
+    val maxValue = niceAxisCeiling(rawMax, TICKS - 1)
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -57,8 +61,8 @@ fun MonthlyBarsChart(
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
             LegendDot(label = "Ingresos", color = colors.positive)
-            LegendDot(label = "Gastos", color = colors.negative)
-            LegendDot(label = "Inversiones", color = colors.actionBlue)
+            LegendDot(label = "Gastos", color = colors.ink)
+            LegendDot(label = "Inversiones", color = colors.investment)
         }
         Canvas(
             modifier = Modifier
@@ -70,31 +74,29 @@ fun MonthlyBarsChart(
             val rightPadPx = RIGHT_PAD.toPx()
             val barGapPx = BAR_GAP.toPx()
             val cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
 
             val plotWidth = (size.width - yGutterPx - rightPadPx).coerceAtLeast(1f)
             val groupWidth = plotWidth / data.size
-            val barWidth = min(max(groupWidth * 0.18f, 3.dp.toPx()), 12.dp.toPx())
+            val barWidth = min(max(groupWidth * 0.19f, 3.dp.toPx()), 11.dp.toPx())
 
             fun barHeight(value: Double): Float =
-                ((value / maxValue) * (plotHeightPx - 8.dp.toPx())).toFloat().coerceAtLeast(0f)
+                ((value / maxValue) * (plotHeightPx - 14.dp.toPx())).toFloat().coerceAtLeast(0f)
 
             for (index in 0 until TICKS) {
                 val tick = (maxValue * index) / (TICKS - 1)
                 val y = plotHeightPx - barHeight(tick)
                 val baseline = index == 0
                 drawLine(
-                    color = if (baseline) colors.slate else colors.paper,
+                    color = if (baseline) colors.border else colors.borderSubtle,
                     start = Offset(yGutterPx, y),
                     end = Offset(size.width - rightPadPx, y),
                     strokeWidth = 1.dp.toPx(),
-                    pathEffect = if (baseline) null else dashEffect,
                 )
                 val measured = textMeasurer.measure(formatCompactAmount(tick), style = axisStyle)
                 drawText(
                     textLayoutResult = measured,
                     topLeft = Offset(
-                        x = (yGutterPx - Spacing.xs.toPx() - measured.size.width).coerceAtLeast(0f),
+                        x = (yGutterPx - Spacing.sm.toPx() - measured.size.width).coerceAtLeast(0f),
                         y = y - measured.size.height / 2f,
                     ),
                 )
@@ -107,7 +109,7 @@ fun MonthlyBarsChart(
                     textLayoutResult = labelMeasured,
                     topLeft = Offset(
                         x = center - labelMeasured.size.width / 2f,
-                        y = plotHeightPx + 5.dp.toPx(),
+                        y = plotHeightPx + 6.dp.toPx(),
                     ),
                 )
 
@@ -122,13 +124,13 @@ fun MonthlyBarsChart(
                     cornerRadius = cornerRadius,
                 )
                 drawRoundRect(
-                    color = colors.negative,
+                    color = colors.ink,
                     topLeft = Offset(center - barWidth / 2f, plotHeightPx - expenseH),
                     size = Size(barWidth, expenseH),
                     cornerRadius = cornerRadius,
                 )
                 drawRoundRect(
-                    color = colors.actionBlue,
+                    color = colors.investment,
                     topLeft = Offset(center + barWidth / 2f + barGapPx, plotHeightPx - investmentH),
                     size = Size(barWidth, investmentH),
                     cornerRadius = cornerRadius,
@@ -138,24 +140,39 @@ fun MonthlyBarsChart(
     }
 }
 
+private fun niceAxisCeiling(rawMax: Double, intervals: Int): Double {
+    val roughStep = (rawMax * 1.08) / intervals
+    val magnitude = 10.0.pow(floor(log10(roughStep.coerceAtLeast(1e-6))))
+    val normalized = roughStep / magnitude
+    val niceStep = when {
+        normalized <= 1.0 -> 1.0
+        normalized <= 2.0 -> 2.0
+        normalized <= 2.5 -> 2.5
+        normalized <= 5.0 -> 5.0
+        else -> 10.0
+    } * magnitude
+    val stepCount = ceil(rawMax / niceStep).coerceAtLeast(intervals.toDouble())
+    return niceStep * max(intervals.toDouble(), stepCount)
+}
+
 @Composable
 private fun LegendDot(label: String, color: Color) {
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs + 2.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(12.dp)
+                .size(8.dp)
                 .clip(CircleShape)
                 .background(color),
         )
         Text(
             text = label,
-            style = typography.bodySm,
-            color = colors.graphite,
+            style = typography.captionMedium,
+            color = colors.textSecondary,
         )
     }
 }

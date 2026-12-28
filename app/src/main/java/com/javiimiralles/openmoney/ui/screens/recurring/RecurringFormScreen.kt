@@ -1,13 +1,8 @@
 package com.javiimiralles.openmoney.ui.screens.recurring
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -28,15 +24,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.data.model.RecurrenceFrequency
 import com.javiimiralles.openmoney.data.model.RecurringRuleType
 import com.javiimiralles.openmoney.ui.components.ButtonVariant
 import com.javiimiralles.openmoney.ui.components.DateField
 import com.javiimiralles.openmoney.ui.components.OpenMoneyButton
 import com.javiimiralles.openmoney.ui.components.OpenMoneyTextField
+import com.javiimiralles.openmoney.ui.components.SegmentedControl
+import com.javiimiralles.openmoney.ui.components.SegmentedOption
 import com.javiimiralles.openmoney.ui.components.SelectField
 import com.javiimiralles.openmoney.ui.components.SelectOption
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
@@ -44,19 +40,18 @@ import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
 
 private val RULE_TYPE_OPTIONS = listOf(
-    RecurringRuleType.EXPENSE to "Gasto",
-    RecurringRuleType.INCOME to "Ingreso",
-    RecurringRuleType.TRANSFER to "Transferencia",
+    SegmentedOption("Gasto", RecurringRuleType.EXPENSE),
+    SegmentedOption("Ingreso", RecurringRuleType.INCOME),
+    SegmentedOption("Transf.", RecurringRuleType.TRANSFER),
 )
 
 private val FREQUENCY_OPTIONS = listOf(
-    RecurrenceFrequency.WEEKLY to "Semanal",
-    RecurrenceFrequency.MONTHLY to "Mensual",
-    RecurrenceFrequency.YEARLY to "Anual",
-    RecurrenceFrequency.EVERY_N_DAYS to "Cada N días",
+    SegmentedOption("Semanal", RecurrenceFrequency.WEEKLY),
+    SegmentedOption("Mensual", RecurrenceFrequency.MONTHLY),
+    SegmentedOption("Anual", RecurrenceFrequency.YEARLY),
+    SegmentedOption("Cada N d.", RecurrenceFrequency.EVERY_N_DAYS),
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecurringFormScreen(
     uiState: RecurringFormUiState,
@@ -84,36 +79,19 @@ fun RecurringFormScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.paper)
+            .background(colors.canvas)
             .verticalScroll(rememberScrollState())
             .imePadding()
-            .padding(Spacing.xl),
+            .padding(horizontal = Spacing.screen, vertical = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(text = "Tipo", style = typography.bodySmStrong, color = colors.ink)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                RULE_TYPE_OPTIONS.forEach { (type, label) ->
-                    val selected = uiState.values.type == type
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radii.pill))
-                            .background(if (selected) colors.ink else colors.paper)
-                            .border(1.dp, colors.ink, RoundedCornerShape(Radii.pill))
-                            .clickable { onTypeChange(type) }
-                            .padding(vertical = Spacing.md, horizontal = Spacing.lg),
-                    ) {
-                        Text(
-                            text = label,
-                            style = typography.bodyMdStrong,
-                            color = if (selected) colors.white else colors.ink,
-                        )
-                    }
-                }
-            }
+            Text(text = "Tipo", style = typography.bodySmMedium, color = colors.textSecondary)
+            SegmentedControl(
+                options = RULE_TYPE_OPTIONS,
+                value = uiState.values.type,
+                onChange = onTypeChange,
+            )
         }
 
         OpenMoneyTextField(
@@ -144,22 +122,29 @@ fun RecurringFormScreen(
                 error = uiState.errors.destinationAccountId,
             )
             if (uiState.isCrossCurrency) {
-                OpenMoneyTextField(
-                    label = "Tasa de cambio",
-                    value = uiState.values.fxRate,
-                    onValueChange = onFxRateChange,
-                    placeholder = "1,00",
-                    keyboardType = KeyboardType.Decimal,
-                    error = uiState.errors.fxRate,
-                )
-                OpenMoneyTextField(
-                    label = "Importe de destino",
-                    value = uiState.values.destinationAmount,
-                    onValueChange = onDestinationAmountChange,
-                    placeholder = "0,00",
-                    keyboardType = KeyboardType.Decimal,
-                    error = uiState.errors.destinationAmount,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    OpenMoneyTextField(
+                        label = "Tasa de cambio",
+                        value = uiState.values.fxRate,
+                        onValueChange = onFxRateChange,
+                        placeholder = "1,00",
+                        keyboardType = KeyboardType.Decimal,
+                        error = uiState.errors.fxRate,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OpenMoneyTextField(
+                        label = "Importe destino",
+                        value = uiState.values.destinationAmount,
+                        onValueChange = onDestinationAmountChange,
+                        placeholder = "0,00",
+                        keyboardType = KeyboardType.Decimal,
+                        error = uiState.errors.destinationAmount,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         } else {
             SelectField(
@@ -171,31 +156,14 @@ fun RecurringFormScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(text = "Frecuencia", style = typography.bodySmStrong, color = colors.ink)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                FREQUENCY_OPTIONS.forEach { (freq, label) ->
-                    val selected = uiState.values.frequency == freq
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radii.pill))
-                            .background(if (selected) colors.ink else colors.paper)
-                            .border(1.dp, colors.ink, RoundedCornerShape(Radii.pill))
-                            .clickable { onFrequencyChange(freq) }
-                            .padding(vertical = Spacing.sm, horizontal = Spacing.lg),
-                    ) {
-                        Text(
-                            text = label,
-                            style = typography.bodySmStrong,
-                            color = if (selected) colors.white else colors.ink,
-                        )
-                    }
-                }
-            }
+            Text(text = "Frecuencia", style = typography.bodySmMedium, color = colors.textSecondary)
+            SegmentedControl(
+                options = FREQUENCY_OPTIONS,
+                value = uiState.values.frequency,
+                onChange = onFrequencyChange,
+            )
             if (uiState.errors.frequency != null) {
-                Text(text = uiState.errors.frequency, style = typography.caption, color = colors.negativeDarkest)
+                Text(text = uiState.errors.frequency, style = typography.caption, color = colors.negative)
             }
         }
 
@@ -210,32 +178,50 @@ fun RecurringFormScreen(
             )
         }
 
-        DateField(
-            label = "Próxima ejecución",
-            value = uiState.values.nextExecution,
-            onChange = { iso -> if (iso != null) onNextExecutionChange(iso) },
-            clearable = false,
-        )
-        if (uiState.errors.nextExecution != null) {
-            Text(text = uiState.errors.nextExecution, style = typography.caption, color = colors.negativeDarkest)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            DateField(
+                label = "Próxima ejecución",
+                value = uiState.values.nextExecution,
+                onChange = { iso -> if (iso != null) onNextExecutionChange(iso) },
+                clearable = false,
+            )
+            if (uiState.errors.nextExecution != null) {
+                Text(text = uiState.errors.nextExecution, style = typography.caption, color = colors.negative)
+            }
         }
 
-        Row(
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            shape = RoundedCornerShape(Radii.lg),
+            color = colors.surfaceSubtle,
         ) {
-            Text(text = "Activa", style = typography.bodySmStrong, color = colors.ink)
-            Switch(
-                checked = uiState.values.active,
-                onCheckedChange = onActiveChange,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = colors.ink,
-                    checkedThumbColor = colors.white,
-                    uncheckedTrackColor = colors.silver,
-                    uncheckedThumbColor = colors.ink,
-                ),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                    Text(text = "Regla activa", style = typography.bodyMdMedium, color = colors.ink)
+                    Text(
+                        text = "Se ejecutará automáticamente en la próxima fecha.",
+                        style = typography.caption,
+                        color = colors.textMuted,
+                    )
+                }
+                Switch(
+                    checked = uiState.values.active,
+                    onCheckedChange = onActiveChange,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = colors.ink,
+                        checkedThumbColor = colors.onInk,
+                        uncheckedTrackColor = colors.canvas,
+                        uncheckedBorderColor = colors.border,
+                        uncheckedThumbColor = colors.textMuted,
+                    ),
+                )
+            }
         }
 
         OpenMoneyTextField(
@@ -245,33 +231,45 @@ fun RecurringFormScreen(
             placeholder = "Ej. Alquiler, suscripción…",
         )
 
-        OpenMoneyButton(
-            label = if (uiState.isEditing) "Guardar cambios" else "Crear regla",
-            loading = uiState.saving,
-            onClick = onSave,
-        )
-
-        if (uiState.isEditing) {
+        Column(
+            modifier = Modifier.padding(top = Spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
             OpenMoneyButton(
-                label = if (uiState.values.active) "Pausar regla" else "Reanudar regla",
-                variant = ButtonVariant.Secondary,
-                loading = uiState.toggling,
-                onClick = onToggleActive,
+                label = if (uiState.isEditing) "Guardar cambios" else "Crear regla",
+                loading = uiState.saving,
+                onClick = onSave,
             )
-            OpenMoneyButton(
-                label = "Eliminar regla",
-                variant = ButtonVariant.Tertiary,
-                loading = uiState.deleting,
-                onClick = { showDeleteConfirm = true },
-            )
+            if (uiState.isEditing) {
+                OpenMoneyButton(
+                    label = if (uiState.values.active) "Pausar regla" else "Reanudar regla",
+                    variant = ButtonVariant.Secondary,
+                    loading = uiState.toggling,
+                    onClick = onToggleActive,
+                )
+                OpenMoneyButton(
+                    label = "Eliminar regla",
+                    variant = ButtonVariant.Destructive,
+                    loading = uiState.deleting,
+                    onClick = { showDeleteConfirm = true },
+                )
+            }
         }
     }
 
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Eliminar regla") },
-            text = { Text("¿Eliminar esta regla? Los movimientos ya aplicados se conservarán.") },
+            containerColor = colors.surfaceElevated,
+            titleContentColor = colors.ink,
+            textContentColor = colors.textSecondary,
+            title = { Text("Eliminar regla", style = typography.topBarTitle) },
+            text = {
+                Text(
+                    "¿Eliminar esta regla? Los movimientos ya aplicados se conservarán.",
+                    style = typography.bodySm,
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -279,12 +277,12 @@ fun RecurringFormScreen(
                         onConfirmDelete()
                     },
                 ) {
-                    Text("Eliminar", color = colors.negativeDeep)
+                    Text("Eliminar", style = typography.bodySmStrong, color = colors.negative)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancelar", color = colors.ink)
+                    Text("Cancelar", style = typography.bodySmMedium, color = colors.textSecondary)
                 }
             },
         )

@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -33,11 +33,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.javiimiralles.openmoney.domain.formatDateEs
 import com.javiimiralles.openmoney.domain.isoToUtcMillis
 import com.javiimiralles.openmoney.domain.todayIso
 import com.javiimiralles.openmoney.domain.utcMillisToIso
+import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
@@ -55,12 +55,13 @@ fun DateField(
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
     var showPicker by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(Radii.md)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Text(text = label, style = typography.bodySmStrong, color = colors.ink)
+        Text(text = label, style = typography.bodySmMedium, color = colors.textSecondary)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -69,9 +70,10 @@ fun DateField(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(Radii.xl))
-                    .background(colors.white, RoundedCornerShape(Radii.xl))
-                    .border(1.dp, colors.slate, RoundedCornerShape(Radii.xl))
+                    .heightIn(min = 48.dp)
+                    .clip(shape)
+                    .background(colors.surfaceSubtle, shape)
+                    .border(Hairline.width, colors.border, shape)
                     .clickable { showPicker = true }
                     .padding(vertical = Spacing.sm, horizontal = Spacing.md),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -79,25 +81,25 @@ fun DateField(
             ) {
                 Text(
                     text = value?.let(::formatDateEs) ?: placeholder,
-                    style = typography.bodyMd.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                    color = if (value != null) colors.ink else colors.slate,
+                    style = typography.bodyMd.copy(fontFeatureSettings = "tnum"),
+                    color = if (value != null) colors.ink else colors.textMuted,
                 )
                 Icon(
                     imageVector = Icons.Rounded.CalendarToday,
                     contentDescription = null,
-                    tint = colors.ink,
+                    tint = colors.textMuted,
                     modifier = Modifier.size(18.dp),
                 )
             }
             if (value != null && clearable) {
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.white, CircleShape)
-                        .border(1.dp, colors.ink, CircleShape)
+                        .size(48.dp)
+                        .clip(shape)
+                        .background(colors.surfaceSubtle, shape)
+                        .border(Hairline.width, colors.border, shape)
                         .clickable { onChange(null) }
-                        .semantics { contentDescription = "Quitar ${label.lowercase()}" }
-                        .padding(Spacing.sm),
+                        .semantics { contentDescription = "Quitar ${label.lowercase()}" },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -125,12 +127,12 @@ fun DateField(
                         showPicker = false
                     },
                 ) {
-                    Text("Aceptar", color = colors.ink)
+                    Text("Aceptar", color = colors.ink, style = typography.bodySmStrong)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPicker = false }) {
-                    Text("Cancelar", color = colors.slate)
+                    Text("Cancelar", color = colors.textMuted, style = typography.bodySmMedium)
                 }
             },
         ) {
