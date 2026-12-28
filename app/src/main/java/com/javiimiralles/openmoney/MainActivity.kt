@@ -9,10 +9,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.javiimiralles.openmoney.data.model.AppearanceMode
 import com.javiimiralles.openmoney.ui.navigation.OpenMoneyNavHost
 import com.javiimiralles.openmoney.ui.screens.recurring.RecurringHostViewModel
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
@@ -38,7 +41,15 @@ class MainActivity : ComponentActivity() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver)
 
         setContent {
-            val darkTheme = isSystemInDarkTheme()
+            val appearanceMode by appContainer.settingsRepository
+                .observeAppearanceMode()
+                .collectAsStateWithLifecycle(initialValue = AppearanceMode.SYSTEM)
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (appearanceMode) {
+                AppearanceMode.SYSTEM -> systemDark
+                AppearanceMode.LIGHT -> false
+                AppearanceMode.DARK -> true
+            }
             DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(

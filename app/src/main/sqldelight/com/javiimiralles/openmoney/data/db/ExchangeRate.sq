@@ -18,6 +18,16 @@ JOIN (
     GROUP BY currency
 ) latest ON latest.currency = er.currency AND latest.max_id = er.id;
 
+getLatestRatesDetailed:
+SELECT er.id, er.currency, er.rate_to_eur, er.fetched_at, er.is_manual
+FROM exchange_rates er
+JOIN (
+    SELECT currency, MAX(id) AS max_id
+    FROM exchange_rates
+    GROUP BY currency
+) latest ON latest.currency = er.currency AND latest.max_id = er.id
+ORDER BY er.currency ASC;
+
 selectAllRaw:
 SELECT id, currency, rate_to_eur, fetched_at, is_manual
 FROM exchange_rates;

@@ -12,6 +12,7 @@ import kotlin.math.abs
 
 enum class StatsPeriod(val label: String) {
     MONTH("Este mes"),
+    THREE_MONTHS("3 meses"),
     SIX_MONTHS("6 meses"),
     YEAR("Este año"),
     CUSTOM("Rango"),
@@ -63,7 +64,11 @@ fun getStatsPeriodRange(period: StatsPeriod, today: String): StatsPeriodRange {
         )
     }
     val endMonth = YearMonth.of(date.year, date.month)
-    val startMonth = if (period == StatsPeriod.SIX_MONTHS) endMonth.minusMonths(5) else endMonth
+    val startMonth = when (period) {
+        StatsPeriod.THREE_MONTHS -> endMonth.minusMonths(2)
+        StatsPeriod.SIX_MONTHS -> endMonth.minusMonths(5)
+        else -> endMonth
+    }
     return StatsPeriodRange(
         fromDate = startMonth.atDay(1).toString(),
         toDate = endMonth.atEndOfMonth().toString(),

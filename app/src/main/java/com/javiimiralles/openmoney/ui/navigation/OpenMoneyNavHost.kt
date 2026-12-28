@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +36,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,14 +58,24 @@ import androidx.navigation.toRoute
 import com.javiimiralles.openmoney.AppContainer
 import com.javiimiralles.openmoney.data.model.TransactionType
 import com.javiimiralles.openmoney.ui.components.RecurringNotice
+import com.javiimiralles.openmoney.ui.screens.account.AccountDetailScreen
+import com.javiimiralles.openmoney.ui.screens.account.AccountDetailViewModel
 import com.javiimiralles.openmoney.ui.screens.account.AccountFormScreen
 import com.javiimiralles.openmoney.ui.screens.account.AccountFormViewModel
+import com.javiimiralles.openmoney.ui.screens.budgets.BudgetsScreen
+import com.javiimiralles.openmoney.ui.screens.budgets.BudgetsViewModel
 import com.javiimiralles.openmoney.ui.screens.category.CategoriesScreen
 import com.javiimiralles.openmoney.ui.screens.category.CategoriesViewModel
 import com.javiimiralles.openmoney.ui.screens.category.CategoryFormScreen
 import com.javiimiralles.openmoney.ui.screens.category.CategoryFormViewModel
 import com.javiimiralles.openmoney.ui.screens.dashboard.DashboardScreen
 import com.javiimiralles.openmoney.ui.screens.dashboard.DashboardViewModel
+import com.javiimiralles.openmoney.ui.screens.goals.GoalFormScreen
+import com.javiimiralles.openmoney.ui.screens.goals.GoalFormViewModel
+import com.javiimiralles.openmoney.ui.screens.goals.GoalsScreen
+import com.javiimiralles.openmoney.ui.screens.goals.GoalsViewModel
+import com.javiimiralles.openmoney.ui.screens.rates.ExchangeRatesScreen
+import com.javiimiralles.openmoney.ui.screens.rates.ExchangeRatesViewModel
 import com.javiimiralles.openmoney.ui.screens.recurring.RecurringFormScreen
 import com.javiimiralles.openmoney.ui.screens.recurring.RecurringFormViewModel
 import com.javiimiralles.openmoney.ui.screens.recurring.RecurringHostViewModel
@@ -114,6 +128,11 @@ fun OpenMoneyNavHost(
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    fun navigateToFilteredTransactions(preset: TransactionFilterPreset) {
+        container.transactionFilterPresetBus.emit(preset)
+        navigateTopLevel(TransactionsRoute)
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -209,26 +228,37 @@ fun OpenMoneyNavHost(
                                     container.accountsRepository,
                                     container.exchangeRatesRepository,
                                     container.transactionsRepository,
+                                    container.budgetsRepository,
+                                    container.savingsGoalsRepository,
+                                    container.recurringRulesRepository,
+                                    container.settingsRepository,
                                 ),
                             )
                             val uiState by vm.uiState.collectAsStateWithLifecycle()
                             DashboardScreen(
                                 uiState = uiState,
                                 onToggleBalancesHidden = vm::toggleBalancesHidden,
-                                onAccountClick = { id -> navController.navigate(AccountFormRoute(accountId = id)) },
+                                onAccountClick = { id -> navController.navigate(AccountDetailRoute(accountId = id)) },
                                 onAddAccountClick = { navController.navigate(AccountFormRoute()) },
                                 onTransactionClick = { id -> navController.navigate(TransactionFormRoute(transactionId = id)) },
                                 onQuickAction = { type -> navController.navigate(TransactionFormRoute(initialType = type.dbValue)) },
                                 onViewAllTransactions = { navigateTopLevel(TransactionsRoute) },
+                                onOpenStats = { navigateTopLevel(StatsRoute) },
+                                onOpenBudgets = { navController.navigate(BudgetsRoute) },
+                                onOpenGoals = { navController.navigate(GoalsRoute) },
+                                onOpenRecurring = { navController.navigate(RecurringRoute) },
+                                onOpenExchangeRates = { navController.navigate(ExchangeRatesRoute) },
                             )
                         }
 
                         composable<TransactionsRoute> {
+                            val context = LocalContext.current
                             val vm: TransactionsViewModel = viewModel(
                                 factory = TransactionsViewModel.factory(
                                     container.accountsRepository,
                                     container.categoriesRepository,
                                     container.transactionsRepository,
+                                    container.transactionFilterPresetBus,
                                 ),
                             )
                             val uiState by vm.uiState.collectAsStateWithLifecycle()
@@ -236,14 +266,21 @@ fun OpenMoneyNavHost(
                                 uiState = uiState,
                                 onSearchChange = vm::setSearch,
                                 onTypeChange = vm::setType,
+                                onToggleType = vm::toggleType,
+                                onToggleMonth = vm::toggleMonthRange,
                                 onAccountChange = vm::setAccountId,
                                 onCategoryChange = vm::setCategoryId,
                                 onFromDateChange = vm::setFromDate,
                                 onToDateChange = vm::setToDate,
+                                onMinAmountChange = vm::setMinAmount,
+                                onMaxAmountChange = vm::setMaxAmount,
+                                onSortOrderChange = vm::setSortOrder,
                                 onResetFilters = vm::resetFilters,
                                 onLoadMore = vm::loadMore,
                                 onTransactionClick = { id -> navController.navigate(TransactionFormRoute(transactionId = id)) },
                                 onAddTransaction = { navController.navigate(TransactionFormRoute(initialType = TransactionType.EXPENSE.dbValue)) },
+                                onExportFilteredCsv = { vm.exportFilteredCsv(context) },
+                                onDismissCsvMessage = vm::dismissCsvMessage,
                             )
                         }
 
@@ -251,18 +288,52 @@ fun OpenMoneyNavHost(
                             val vm: StatsViewModel = viewModel(
                                 factory = StatsViewModel.factory(
                                     container.transactionsRepository,
+                                    container.accountsRepository,
+                                    container.budgetsRepository,
                                     container.exchangeRatesRepository,
                                 ),
                             )
                             val uiState by vm.uiState.collectAsStateWithLifecycle()
                             StatsScreen(
                                 uiState = uiState,
-                                onNetPeriodChange = vm::setNetPeriod,
-                                onNetCustomRangeChange = vm::setNetCustomRange,
-                                onMonthlyPeriodChange = vm::setMonthlyPeriod,
-                                onMonthlyCustomRangeChange = vm::setMonthlyCustomRange,
-                                onCategoryPeriodChange = vm::setCategoryPeriod,
-                                onCategoryCustomRangeChange = vm::setCategoryCustomRange,
+                                onTabChange = vm::setTab,
+                                onPeriodChange = vm::setPeriod,
+                                onPreviousMonth = vm::previousMonth,
+                                onNextMonth = vm::nextMonth,
+                                onCustomRangeChange = vm::setCustomRange,
+                                onCategoryTypeChange = vm::setCategoryType,
+                                onSelectCategoryIndex = vm::setSelectedCategoryIndex,
+                                onViewCategoryMovements = { segment ->
+                                    navigateToFilteredTransactions(
+                                        TransactionFilterPreset(
+                                            type = uiState.categoryType,
+                                            categoryId = segment.categoryId,
+                                            fromDate = uiState.activeRange.fromDate,
+                                            toDate = uiState.activeRange.toDate,
+                                        ),
+                                    )
+                                },
+                                onViewDayMovements = { date ->
+                                    navigateToFilteredTransactions(
+                                        TransactionFilterPreset(
+                                            type = TransactionType.EXPENSE,
+                                            fromDate = date,
+                                            toDate = date,
+                                        ),
+                                    )
+                                },
+                                onViewMerchantMovements = { note ->
+                                    navigateToFilteredTransactions(
+                                        TransactionFilterPreset(
+                                            type = TransactionType.EXPENSE,
+                                            fromDate = uiState.activeRange.fromDate,
+                                            toDate = uiState.activeRange.toDate,
+                                            search = note,
+                                        ),
+                                    )
+                                },
+                                onOpenTransaction = { id -> navController.navigate(TransactionFormRoute(transactionId = id)) },
+                                onOpenExchangeRates = { navController.navigate(ExchangeRatesRoute) },
                             )
                         }
 
@@ -273,19 +344,65 @@ fun OpenMoneyNavHost(
                                     container.backupRepository,
                                     container.transactionsRepository,
                                     container.devSeedRepository,
+                                    container.settingsRepository,
                                 ),
                             )
                             val uiState by vm.uiState.collectAsStateWithLifecycle()
                             SettingsScreen(
                                 uiState = uiState,
                                 onManageRecurring = { navController.navigate(RecurringRoute) },
+                                onManageBudgets = { navController.navigate(BudgetsRoute) },
+                                onManageGoals = { navController.navigate(GoalsRoute) },
                                 onManageCategories = { navController.navigate(CategoriesRoute) },
+                                onManageExchangeRates = { navController.navigate(ExchangeRatesRoute) },
+                                onAppearanceModeChange = vm::setAppearanceMode,
+                                onBalancesHiddenChange = vm::setBalancesHidden,
                                 onExportBackup = { vm.exportBackup(context) },
                                 onImportBackupUri = { uri -> vm.importBackup(context, uri) },
                                 onExportCsv = { vm.exportCsv(context) },
                                 onSeedDevData = vm::seedDevData,
                                 onClearDevData = vm::clearAllDevData,
                             )
+                        }
+
+                        composable<AccountDetailRoute> { entry ->
+                            val route = entry.toRoute<AccountDetailRoute>()
+                            val vm: AccountDetailViewModel = viewModel(
+                                factory = AccountDetailViewModel.factory(
+                                    route.accountId,
+                                    container.accountsRepository,
+                                    container.exchangeRatesRepository,
+                                    container.transactionsRepository,
+                                    container.settingsRepository,
+                                ),
+                            )
+                            val uiState by vm.uiState.collectAsStateWithLifecycle()
+                            SecondaryScreenScaffold(
+                                title = uiState.account?.name ?: "Cuenta",
+                                onBack = { navController.popBackStack() },
+                                actionIcon = Icons.Rounded.Edit,
+                                actionContentDescription = "Editar cuenta",
+                                onAction = { navController.navigate(AccountFormRoute(accountId = route.accountId)) },
+                            ) {
+                                AccountDetailScreen(
+                                    uiState = uiState,
+                                    onQuickAction = { type ->
+                                        navController.navigate(
+                                            TransactionFormRoute(
+                                                initialType = type.dbValue,
+                                                initialAccountId = route.accountId,
+                                            ),
+                                        )
+                                    },
+                                    onTransactionClick = { id -> navController.navigate(TransactionFormRoute(transactionId = id)) },
+                                    onViewAllTransactions = {
+                                        navigateToFilteredTransactions(TransactionFilterPreset(accountId = route.accountId))
+                                    },
+                                    onReconcile = vm::reconcileBalance,
+                                    onClearReconcileError = vm::clearReconcileError,
+                                    onAccountMissing = { navController.popBackStack() },
+                                )
+                            }
                         }
 
                         composable<AccountFormRoute> { entry ->
@@ -322,6 +439,8 @@ fun OpenMoneyNavHost(
                                 factory = TransactionFormViewModel.factory(
                                     route.transactionId,
                                     initialType,
+                                    route.initialAccountId,
+                                    route.duplicateFromId,
                                     container.accountsRepository,
                                     container.categoriesRepository,
                                     container.exchangeRatesRepository,
@@ -338,6 +457,7 @@ fun OpenMoneyNavHost(
                                     onTypeChange = vm::setType,
                                     onDateChange = vm::setDate,
                                     onAmountChange = vm::setAmount,
+                                    onAppendOperator = vm::appendOperator,
                                     onAccountChange = vm::setAccountId,
                                     onDestinationAccountChange = vm::setDestinationAccountId,
                                     onFxRateChange = vm::setFxRate,
@@ -345,6 +465,12 @@ fun OpenMoneyNavHost(
                                     onCategoryChange = vm::setCategoryId,
                                     onNotesChange = vm::setNotes,
                                     onSave = { vm.save { navController.popBackStack() } },
+                                    onDuplicate = { sourceId ->
+                                        navController.navigate(TransactionFormRoute(duplicateFromId = sourceId))
+                                    },
+                                    onMakeRecurring = { sourceId ->
+                                        navController.navigate(RecurringFormRoute(prefillFromTransactionId = sourceId))
+                                    },
                                     onConfirmDelete = { vm.delete { navController.popBackStack() } },
                                 )
                             }
@@ -393,7 +519,10 @@ fun OpenMoneyNavHost(
 
                         composable<RecurringRoute> {
                             val vm: RecurringViewModel = viewModel(
-                                factory = RecurringViewModel.factory(container.recurringRulesRepository),
+                                factory = RecurringViewModel.factory(
+                                    container.recurringRulesRepository,
+                                    container.exchangeRatesRepository,
+                                ),
                             )
                             val uiState by vm.uiState.collectAsStateWithLifecycle()
                             SecondaryScreenScaffold(
@@ -416,10 +545,12 @@ fun OpenMoneyNavHost(
                             val vm: RecurringFormViewModel = viewModel(
                                 factory = RecurringFormViewModel.factory(
                                     route.ruleId,
+                                    route.prefillFromTransactionId,
                                     container.accountsRepository,
                                     container.categoriesRepository,
                                     container.exchangeRatesRepository,
                                     container.recurringRulesRepository,
+                                    container.transactionsRepository,
                                 ),
                             )
                             val uiState by vm.uiState.collectAsStateWithLifecycle()
@@ -444,6 +575,146 @@ fun OpenMoneyNavHost(
                                     onSave = { vm.save { navController.popBackStack() } },
                                     onToggleActive = vm::toggleActive,
                                     onConfirmDelete = { vm.delete { navController.popBackStack() } },
+                                )
+                            }
+                        }
+
+                        composable<BudgetsRoute> {
+                            val vm: BudgetsViewModel = viewModel(
+                                factory = BudgetsViewModel.factory(
+                                    container.budgetsRepository,
+                                    container.categoriesRepository,
+                                    container.transactionsRepository,
+                                    container.exchangeRatesRepository,
+                                ),
+                            )
+                            val uiState by vm.uiState.collectAsStateWithLifecycle()
+                            var showAddSheet by remember { mutableStateOf(false) }
+                            SecondaryScreenScaffold(
+                                title = "Presupuestos",
+                                onBack = { navController.popBackStack() },
+                                actionIcon = Icons.Rounded.Add,
+                                actionContentDescription = "Nuevo presupuesto",
+                                onAction = {
+                                    vm.clearError()
+                                    showAddSheet = true
+                                },
+                            ) {
+                                BudgetsScreen(
+                                    uiState = uiState,
+                                    showAddSheet = showAddSheet,
+                                    onDismissAddSheet = { showAddSheet = false },
+                                    onRequestAddSheet = { showAddSheet = true },
+                                    onPreviousMonth = vm::previousMonth,
+                                    onNextMonth = vm::nextMonth,
+                                    onAddBudget = vm::addBudget,
+                                    onUpdateBudget = vm::updateBudget,
+                                    onDeleteBudget = vm::deleteBudget,
+                                    onClearError = vm::clearError,
+                                    onViewCategoryMovements = { categoryId, ym ->
+                                        navigateToFilteredTransactions(
+                                            TransactionFilterPreset(
+                                                type = TransactionType.EXPENSE,
+                                                categoryId = categoryId,
+                                                fromDate = ym.atDay(1).toString(),
+                                                toDate = ym.atEndOfMonth().toString(),
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+
+                        composable<GoalsRoute> {
+                            val vm: GoalsViewModel = viewModel(
+                                factory = GoalsViewModel.factory(
+                                    container.savingsGoalsRepository,
+                                    container.accountsRepository,
+                                    container.exchangeRatesRepository,
+                                ),
+                            )
+                            val uiState by vm.uiState.collectAsStateWithLifecycle()
+                            SecondaryScreenScaffold(
+                                title = "Metas de ahorro",
+                                onBack = { navController.popBackStack() },
+                                actionIcon = Icons.Rounded.Add,
+                                actionContentDescription = "Nueva meta",
+                                onAction = { navController.navigate(GoalFormRoute()) },
+                            ) {
+                                GoalsScreen(
+                                    uiState = uiState,
+                                    onTabChange = vm::setTab,
+                                    onGoalClick = { id -> navController.navigate(GoalFormRoute(goalId = id)) },
+                                    onAddGoal = { navController.navigate(GoalFormRoute()) },
+                                    onTransferClick = {
+                                        navController.navigate(TransactionFormRoute(initialType = TransactionType.TRANSFER.dbValue))
+                                    },
+                                    onAdjustGoal = vm::adjustGoalAmount,
+                                    onClearError = vm::clearError,
+                                )
+                            }
+                        }
+
+                        composable<GoalFormRoute> { entry ->
+                            val route = entry.toRoute<GoalFormRoute>()
+                            val vm: GoalFormViewModel = viewModel(
+                                factory = GoalFormViewModel.factory(
+                                    route.goalId,
+                                    container.savingsGoalsRepository,
+                                    container.accountsRepository,
+                                ),
+                            )
+                            val uiState by vm.uiState.collectAsStateWithLifecycle()
+                            SecondaryScreenScaffold(
+                                title = if (uiState.isEditing) "Editar meta" else "Nueva meta",
+                                onBack = { navController.popBackStack() },
+                            ) {
+                                GoalFormScreen(
+                                    uiState = uiState,
+                                    onNameChange = vm::setName,
+                                    onTargetAmountChange = vm::setTargetAmount,
+                                    onCurrentAmountChange = vm::setCurrentAmount,
+                                    onLinkedAccountChange = vm::setLinkedAccountId,
+                                    onTargetDateChange = vm::setTargetDate,
+                                    onIconChange = vm::setIcon,
+                                    onColorChange = vm::setColor,
+                                    onNotesChange = vm::setNotes,
+                                    onSave = { vm.save { navController.popBackStack() } },
+                                    onToggleArchived = { vm.toggleArchived { navController.popBackStack() } },
+                                    onConfirmDelete = { vm.delete { navController.popBackStack() } },
+                                )
+                            }
+                        }
+
+                        composable<ExchangeRatesRoute> {
+                            val vm: ExchangeRatesViewModel = viewModel(
+                                factory = ExchangeRatesViewModel.factory(
+                                    container.accountsRepository,
+                                    container.exchangeRatesRepository,
+                                ),
+                            )
+                            val uiState by vm.uiState.collectAsStateWithLifecycle()
+                            var showAddSheet by remember { mutableStateOf(false) }
+                            SecondaryScreenScaffold(
+                                title = "Tipos de cambio",
+                                onBack = { navController.popBackStack() },
+                                actionIcon = if (uiState.availableToAdd.isNotEmpty()) Icons.Rounded.Add else null,
+                                actionContentDescription = "Añadir divisa",
+                                onAction = if (uiState.availableToAdd.isNotEmpty()) {
+                                    {
+                                        vm.clearError()
+                                        showAddSheet = true
+                                    }
+                                } else {
+                                    null
+                                },
+                            ) {
+                                ExchangeRatesScreen(
+                                    uiState = uiState,
+                                    showAddSheet = showAddSheet,
+                                    onDismissAddSheet = { showAddSheet = false },
+                                    onSaveRate = vm::saveRate,
+                                    onClearError = vm::clearError,
                                 )
                             }
                         }

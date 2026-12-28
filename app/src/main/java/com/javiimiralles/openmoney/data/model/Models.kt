@@ -60,6 +60,24 @@ enum class TransactionSource(val dbValue: String) {
     }
 }
 
+enum class AppearanceMode(val dbValue: String, val label: String) {
+    SYSTEM("system", "Sistema"),
+    LIGHT("light", "Claro"),
+    DARK("dark", "Oscuro");
+
+    companion object {
+        fun fromDb(value: String?): AppearanceMode =
+            entries.firstOrNull { it.dbValue == value } ?: SYSTEM
+    }
+}
+
+enum class TransactionSortOrder(val dbValue: String, val label: String) {
+    DATE_DESC("date_desc", "Más recientes"),
+    DATE_ASC("date_asc", "Más antiguos"),
+    AMOUNT_DESC("amount_desc", "Mayor importe"),
+    AMOUNT_ASC("amount_asc", "Menor importe"),
+}
+
 data class Account(
     val id: Long,
     val name: String,
@@ -197,6 +215,9 @@ data class TransactionFilters(
     val fromDate: String? = null,
     val toDate: String? = null,
     val search: String? = null,
+    val minAmount: Double? = null,
+    val maxAmount: Double? = null,
+    val sortOrder: TransactionSortOrder = TransactionSortOrder.DATE_DESC,
 )
 
 data class TransactionSummary(
@@ -287,4 +308,110 @@ data class RecurringRuleInput(
     val nextExecution: String,
     val active: Boolean,
     val fxRate: Double?,
+)
+
+data class BudgetWithCategory(
+    val id: Long,
+    val categoryId: Long,
+    val monthlyLimit: Double,
+    val alertThreshold: Double,
+    val createdAt: String,
+    val updatedAt: String,
+    val categoryName: String,
+    val categoryIcon: String?,
+)
+
+data class BudgetInput(
+    val categoryId: Long,
+    val monthlyLimit: Double,
+    val alertThreshold: Double = 0.8,
+)
+
+data class SavingsGoalWithAccount(
+    val id: Long,
+    val name: String,
+    val targetAmount: Double,
+    val currentAmount: Double,
+    val linkedAccountId: Long?,
+    val targetDate: String?,
+    val icon: String?,
+    val color: String?,
+    val notes: String?,
+    val archived: Boolean,
+    val createdAt: String,
+    val updatedAt: String,
+    val linkedAccountName: String?,
+    val linkedAccountCurrency: String?,
+)
+
+data class SavingsGoalInput(
+    val name: String,
+    val targetAmount: Double,
+    val currentAmount: Double = 0.0,
+    val linkedAccountId: Long? = null,
+    val targetDate: String? = null,
+    val icon: String? = null,
+    val color: String? = null,
+    val notes: String? = null,
+    val archived: Boolean = false,
+)
+
+data class ExchangeRateDetail(
+    val id: Long,
+    val currency: String,
+    val rateToEur: Double,
+    val fetchedAt: String,
+    val isManual: Boolean,
+)
+
+data class CategoryTypeTotal(
+    val categoryId: Long?,
+    val categoryName: String?,
+    val categoryIcon: String?,
+    val currency: String,
+    val total: Double,
+    val txCount: Int,
+)
+
+data class MonthlyCategoryTotal(
+    val month: String,
+    val currency: String,
+    val total: Double,
+)
+
+data class DailyExpenseTotal(
+    val date: String,
+    val currency: String,
+    val total: Double,
+    val txCount: Int,
+)
+
+data class SourceCurrencyTotal(
+    val source: TransactionSource,
+    val currency: String,
+    val total: Double,
+    val txCount: Int,
+)
+
+data class TransactionFlowEntry(
+    val type: TransactionType,
+    val date: String,
+    val amount: Double,
+    val currency: String,
+    val accountId: Long,
+    val destinationAccountId: Long?,
+    val destinationAmount: Double?,
+    val destinationCurrency: String?,
+)
+
+data class ExpenseInsightRow(
+    val id: Long,
+    val date: String,
+    val amount: Double,
+    val currency: String,
+    val categoryId: Long?,
+    val categoryName: String?,
+    val categoryIcon: String?,
+    val accountName: String,
+    val notes: String?,
 )

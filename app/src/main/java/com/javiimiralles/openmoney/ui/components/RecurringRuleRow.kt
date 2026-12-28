@@ -29,9 +29,13 @@ import com.javiimiralles.openmoney.data.model.RecurringRuleType
 import com.javiimiralles.openmoney.data.model.RecurringRuleWithDetails
 import com.javiimiralles.openmoney.domain.formatDateEs
 import com.javiimiralles.openmoney.domain.formatMoney
+import com.javiimiralles.openmoney.domain.formatRelativeDaysEs
+import com.javiimiralles.openmoney.domain.todayIso
 import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Spacing
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 private fun typeLabel(type: RecurringRuleType): String = when (type) {
     RecurringRuleType.INCOME -> "Ingreso"
@@ -106,8 +110,27 @@ fun RecurringRuleRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                val daysTag = runCatching {
+                    val days = ChronoUnit.DAYS.between(
+                        LocalDate.parse(todayIso()),
+                        LocalDate.parse(rule.nextExecution),
+                    ).toInt()
+                    formatRelativeDaysEs(days)
+                }.getOrNull()
+                val scheduleText = buildString {
+                    append(typeLabel(rule.type))
+                    append(" · ")
+                    append(frequencyLabel(rule))
+                    append(" · Próx. ")
+                    append(formatDateEs(rule.nextExecution))
+                    if (rule.active && daysTag != null) {
+                        append(" (")
+                        append(daysTag)
+                        append(")")
+                    }
+                }
                 Text(
-                    text = "${typeLabel(rule.type)} · ${frequencyLabel(rule)} · Próx. ${formatDateEs(rule.nextExecution)}",
+                    text = scheduleText,
                     style = typography.caption,
                     color = colors.textMuted,
                     maxLines = 1,

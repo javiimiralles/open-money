@@ -2,6 +2,7 @@ package com.javiimiralles.openmoney.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,12 +26,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.domain.MonthlyDatum
 import com.javiimiralles.openmoney.domain.formatCompactAmount
+import com.javiimiralles.openmoney.domain.formatMoney
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
+import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -44,6 +53,7 @@ private const val TICKS = 4
 @Composable
 fun MonthlyBarsChart(
     data: List<MonthlyDatum>,
+    currency: String = "EUR",
     modifier: Modifier = Modifier,
 ) {
     if (data.isEmpty()) return
@@ -54,20 +64,68 @@ fun MonthlyBarsChart(
     val axisStyle = typography.axisLabel.copy(color = colors.textMuted)
     val rawMax = max(1.0, data.flatMap { listOf(it.income, it.expense, it.investment) }.maxOrNull() ?: 1.0)
     val maxValue = niceAxisCeiling(rawMax, TICKS - 1)
+    var selectedIndex by remember(data) { mutableStateOf<Int?>(null) }
+    val selected = selectedIndex?.let { data.getOrNull(it) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.padding(bottom = Spacing.md),
+            modifier = Modifier.padding(bottom = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
             LegendDot(label = "Ingresos", color = colors.positive)
             LegendDot(label = "Gastos", color = colors.ink)
             LegendDot(label = "Inversiones", color = colors.investment)
         }
+        if (selected != null) {
+            val net = selected.income - selected.expense - selected.investment
+            val prefix = if (net > 0.0) "+" else ""
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = Spacing.sm)
+                    .clip(RoundedCornerShape(Radii.md))
+                    .background(colors.surfaceSubtle)
+                    .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "${selected.label.uppercase()} · ${selected.month}",
+                        style = typography.captionStrong,
+                        color = colors.ink,
+                    )
+                    Text(
+                        text = "Neto: $prefix${formatMoney(net, currency)}",
+                        style = typography.amountSm,
+                        color = if (net >= 0.0) colors.positive else colors.negative,
+                    )
+                }
+                Text(
+                    text = "Ing. ${formatMoney(selected.income, currency)} · Gas. ${formatMoney(selected.expense, currency)} · Inv. ${formatMoney(selected.investment, currency)}",
+                    style = typography.caption.copy(fontFeatureSettings = "tnum"),
+                    color = colors.textSecondary,
+                )
+            }
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(PLOT_HEIGHT + LABEL_ROW_HEIGHT),
+                .height(PLOT_HEIGHT + LABEL_ROW_HEIGHT)
+                .pointerInput(data) {
+                    val yGutterPx = Y_GUTTER.toPx()
+                    val rightPadPx = RIGHT_PAD.toPx()
+                    val plotWidth = (size.width - yGutterPx - rightPadPx).coerceAtLeast(1f)
+                    val groupWidth = plotWidth / data.size
+                    detectTapGestures { offset ->
+                        if (offset.x >= yGutterPx && offset.x <= size.width - rightPadPx) {
+                            val idx = ((offset.x - yGutterPx) / groupWidth).toInt().coerceIn(0, data.lastIndex)
+                            selectedIndex = if (selectedIndex == idx) null else idx
+                        }
+                    }
+                },
         ) {
             val plotHeightPx = PLOT_HEIGHT.toPx()
             val yGutterPx = Y_GUTTER.toPx()
@@ -104,7 +162,12 @@ fun MonthlyBarsChart(
 
             data.forEachIndexed { index, datum ->
                 val center = yGutterPx + groupWidth * (index + 0.5f)
-                val labelMeasured = textMeasurer.measure(datum.label, style = axisStyle)
+                val isActive = selectedIndex == null || selectedIndex == index
+                val alpha = if (isActive) 1f else 0.35f
+                val labelMeasured = textMeasurer.measure(
+                    datum.label,
+                    style = axisStyle.copy(color = if (selectedIndex == index) colors.ink else colors.textMuted),
+                )
                 drawText(
                     textLayoutResult = labelMeasured,
                     topLeft = Offset(
@@ -118,19 +181,19 @@ fun MonthlyBarsChart(
                 val investmentH = barHeight(datum.investment)
 
                 drawRoundRect(
-                    color = colors.positive,
+                    color = colors.positive.copy(alpha = alpha),
                     topLeft = Offset(center - barWidth * 1.5f - barGapPx, plotHeightPx - incomeH),
                     size = Size(barWidth, incomeH),
                     cornerRadius = cornerRadius,
                 )
                 drawRoundRect(
-                    color = colors.ink,
+                    color = colors.ink.copy(alpha = alpha),
                     topLeft = Offset(center - barWidth / 2f, plotHeightPx - expenseH),
                     size = Size(barWidth, expenseH),
                     cornerRadius = cornerRadius,
                 )
                 drawRoundRect(
-                    color = colors.investment,
+                    color = colors.investment.copy(alpha = alpha),
                     topLeft = Offset(center + barWidth / 2f + barGapPx, plotHeightPx - investmentH),
                     size = Size(barWidth, investmentH),
                     cornerRadius = cornerRadius,

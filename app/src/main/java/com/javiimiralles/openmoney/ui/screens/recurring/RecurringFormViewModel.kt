@@ -8,18 +8,22 @@ import com.javiimiralles.openmoney.data.model.Category
 import com.javiimiralles.openmoney.data.model.RecurrenceFrequency
 import com.javiimiralles.openmoney.data.model.RecurringRuleInput
 import com.javiimiralles.openmoney.data.model.RecurringRuleType
+import com.javiimiralles.openmoney.data.model.TransactionType
 import com.javiimiralles.openmoney.data.repository.AccountsRepository
 import com.javiimiralles.openmoney.data.repository.CategoriesRepository
 import com.javiimiralles.openmoney.data.repository.ExchangeRatesRepository
 import com.javiimiralles.openmoney.data.repository.RecurringRulesRepository
+import com.javiimiralles.openmoney.data.repository.TransactionsRepository
 import com.javiimiralles.openmoney.domain.CurrencyAccountRef
 import com.javiimiralles.openmoney.domain.TransferFormState
 import com.javiimiralles.openmoney.domain.applyTransferAmount
 import com.javiimiralles.openmoney.domain.applyTransferDestinationAmount
 import com.javiimiralles.openmoney.domain.applyTransferFxRate
+import com.javiimiralles.openmoney.domain.dayOfIso
 import com.javiimiralles.openmoney.domain.destinationAmountFromRate
 import com.javiimiralles.openmoney.domain.formatNumberForField
 import com.javiimiralles.openmoney.domain.formatRate
+import com.javiimiralles.openmoney.domain.nextOccurrence
 import com.javiimiralles.openmoney.domain.parseAmount
 import com.javiimiralles.openmoney.domain.todayIso
 import com.javiimiralles.openmoney.domain.transferDefaults
@@ -73,10 +77,12 @@ data class RecurringFormUiState(
 
 class RecurringFormViewModel(
     private val ruleId: Long?,
+    private val prefillFromTransactionId: Long?,
     private val accountsRepository: AccountsRepository,
     private val categoriesRepository: CategoriesRepository,
     private val exchangeRatesRepository: ExchangeRatesRepository,
     private val recurringRulesRepository: RecurringRulesRepository,
+    private val transactionsRepository: TransactionsRepository,
 ) : ViewModel() {
     private var accounts: List<AccountWithBalance> = emptyList()
     private var categories: List<Category> = emptyList()
@@ -94,15 +100,21 @@ class RecurringFormViewModel(
                 val cats = categoriesRepository.getAll()
                 val latestRates = exchangeRatesRepository.getLatestRatesToEur()
                 val rule = ruleId?.let { recurringRulesRepository.getById(it) }
-                Triple(accs, cats, latestRates) to rule
+                val prefillTx = if (ruleId == null) {
+                    prefillFromTransactionId?.let { transactionsRepository.getById(it) }
+                } else {
+                    null
+                }
+                Triple(accs, cats, latestRates) to (rule to prefillTx)
             }
             accounts = loaded.first.first
             categories = loaded.first.second
             rates = loaded.first.third
-            val rule = loaded.second
+            val rule = loaded.second.first
+            val prefillTx = loaded.second.second
 
-            val values = if (rule != null) {
-                RecurringFormValues(
+            val values = when {
+                rule != null -> RecurringFormValues(
                     type = rule.type,
                     amount = formatNumberForField(rule.amount),
                     accountId = rule.accountId,
@@ -120,8 +132,32 @@ class RecurringFormViewModel(
                         ""
                     },
                 )
-            } else {
-                _uiState.value.values
+                prefillTx != null && prefillTx.type != TransactionType.INVESTMENT -> {
+                    val mappedType = when (prefillTx.type) {
+                        TransactionType.INCOME -> RecurringRuleType.INCOME
+                        TransactionType.TRANSFER -> RecurringRuleType.TRANSFER
+                        else -> RecurringRuleType.EXPENSE
+                    }
+                    RecurringFormValues(
+                        type = mappedType,
+                        amount = formatNumberForField(prefillTx.amount),
+                        accountId = prefillTx.accountId,
+                        categoryId = if (mappedType == RecurringRuleType.TRANSFER) 0L else prefillTx.categoryId ?: 0L,
+                        destinationAccountId = prefillTx.destinationAccountId,
+                        frequency = RecurrenceFrequency.MONTHLY,
+                        nextExecution = nextOccurrence(
+                            prefillTx.date,
+                            RecurrenceFrequency.MONTHLY,
+                            null,
+                            dayOfIso(prefillTx.date),
+                        ),
+                        active = true,
+                        notes = prefillTx.notes.orEmpty(),
+                        fxRate = prefillTx.fxRate?.let(::formatRate).orEmpty(),
+                        destinationAmount = prefillTx.destinationAmount?.let(::formatNumberForField).orEmpty(),
+                    )
+                }
+                else -> _uiState.value.values
             }
             publish(values, loading = false)
         }
@@ -359,19 +395,23 @@ class RecurringFormViewModel(
     companion object {
         fun factory(
             ruleId: Long?,
+            prefillFromTransactionId: Long?,
             accountsRepository: AccountsRepository,
             categoriesRepository: CategoriesRepository,
             exchangeRatesRepository: ExchangeRatesRepository,
             recurringRulesRepository: RecurringRulesRepository,
+            transactionsRepository: TransactionsRepository,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 RecurringFormViewModel(
                     ruleId,
+                    prefillFromTransactionId,
                     accountsRepository,
                     categoriesRepository,
                     exchangeRatesRepository,
                     recurringRulesRepository,
+                    transactionsRepository,
                 ) as T
         }
     }

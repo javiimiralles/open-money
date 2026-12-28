@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.javiimiralles.openmoney.data.model.TransactionSortOrder
 import com.javiimiralles.openmoney.data.model.TransactionType
 import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
@@ -48,6 +50,12 @@ fun TransactionFiltersPanel(
     toDate: String?,
     onFromDateChange: (String?) -> Unit,
     onToDateChange: (String?) -> Unit,
+    minAmount: String,
+    maxAmount: String,
+    onMinAmountChange: (String) -> Unit,
+    onMaxAmountChange: (String) -> Unit,
+    sortOrder: TransactionSortOrder,
+    onSortOrderChange: (TransactionSortOrder) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpenMoneyTheme.colors
@@ -58,36 +66,32 @@ fun TransactionFiltersPanel(
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(text = "Orden", style = typography.bodySmMedium, color = colors.textSecondary)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                TransactionSortOrder.entries.forEach { order ->
+                    FilterChipOption(
+                        label = order.label,
+                        selected = sortOrder == order,
+                        onClick = { onSortOrderChange(order) },
+                    )
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(text = "Tipo", style = typography.bodySmMedium, color = colors.textSecondary)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 FILTER_TYPE_OPTIONS.forEach { (value, label) ->
-                    val selected = selectedType == value
-                    val shape = RoundedCornerShape(Radii.pill)
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 38.dp)
-                            .clip(shape)
-                            .background(if (selected) colors.ink else colors.surfaceSubtle, shape)
-                            .then(
-                                if (selected) {
-                                    Modifier
-                                } else {
-                                    Modifier.border(Hairline.width, colors.border, shape)
-                                },
-                            )
-                            .clickable { onTypeChange(value) }
-                            .padding(vertical = Spacing.xs, horizontal = Spacing.md),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = if (selected) typography.captionStrong else typography.captionMedium,
-                            color = if (selected) colors.onInk else colors.ink,
-                        )
-                    }
+                    FilterChipOption(
+                        label = label,
+                        selected = selectedType == value,
+                        onClick = { onTypeChange(value) },
+                    )
                 }
             }
         }
@@ -109,6 +113,27 @@ fun TransactionFiltersPanel(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            OpenMoneyTextField(
+                label = "Importe mín.",
+                value = minAmount,
+                onValueChange = onMinAmountChange,
+                placeholder = "0,00",
+                keyboardType = KeyboardType.Decimal,
+                modifier = Modifier.weight(1f),
+            )
+            OpenMoneyTextField(
+                label = "Importe máx.",
+                value = maxAmount,
+                onValueChange = onMaxAmountChange,
+                placeholder = "Sin límite",
+                keyboardType = KeyboardType.Decimal,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
             DateField(
                 label = "Desde",
                 value = fromDate,
@@ -122,5 +147,34 @@ fun TransactionFiltersPanel(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+@Composable
+private fun FilterChipOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = OpenMoneyTheme.colors
+    val typography = OpenMoneyTheme.typography
+    val shape = RoundedCornerShape(Radii.pill)
+    Box(
+        modifier = Modifier
+            .heightIn(min = 38.dp)
+            .clip(shape)
+            .background(if (selected) colors.ink else colors.surfaceSubtle, shape)
+            .then(
+                if (selected) Modifier else Modifier.border(Hairline.width, colors.border, shape),
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = Spacing.xs, horizontal = Spacing.md),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = if (selected) typography.captionStrong else typography.captionMedium,
+            color = if (selected) colors.onInk else colors.ink,
+        )
     }
 }

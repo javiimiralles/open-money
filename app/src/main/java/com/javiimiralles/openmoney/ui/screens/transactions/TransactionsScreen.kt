@@ -1,7 +1,9 @@
 package com.javiimiralles.openmoney.ui.screens.transactions
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -28,8 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -40,10 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.javiimiralles.openmoney.data.model.TransactionSortOrder
 import com.javiimiralles.openmoney.data.model.TransactionType
 import com.javiimiralles.openmoney.domain.formatDateEs
 import com.javiimiralles.openmoney.domain.formatMoney
+import com.javiimiralles.openmoney.domain.todayIso
 import com.javiimiralles.openmoney.ui.components.CardVariant
 import com.javiimiralles.openmoney.ui.components.FilterBar
 import com.javiimiralles.openmoney.ui.components.OpenMoneyButton
@@ -54,6 +59,8 @@ import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
+import java.time.LocalDate
+import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,20 +68,36 @@ fun TransactionsScreen(
     uiState: TransactionsUiState,
     onSearchChange: (String) -> Unit,
     onTypeChange: (TransactionType?) -> Unit,
+    onToggleType: (TransactionType) -> Unit,
+    onToggleMonth: (YearMonth) -> Unit,
     onAccountChange: (Long) -> Unit,
     onCategoryChange: (Long) -> Unit,
     onFromDateChange: (String?) -> Unit,
     onToDateChange: (String?) -> Unit,
+    onMinAmountChange: (String) -> Unit,
+    onMaxAmountChange: (String) -> Unit,
+    onSortOrderChange: (TransactionSortOrder) -> Unit,
     onResetFilters: () -> Unit,
     onLoadMore: () -> Unit,
     onTransactionClick: (Long) -> Unit,
     onAddTransaction: () -> Unit,
+    onExportFilteredCsv: () -> Unit,
+    onDismissCsvMessage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpenMoneyTheme.colors
     val typography = OpenMoneyTheme.typography
     var panelOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+
+    val thisMonth = remember { YearMonth.from(LocalDate.parse(todayIso())) }
+    val lastMonth = remember { thisMonth.minusMonths(1) }
+    val isThisMonth = uiState.filters.fromDate == thisMonth.atDay(1).toString() &&
+        uiState.filters.toDate == thisMonth.atEndOfMonth().toString()
+    val isLastMonth = uiState.filters.fromDate == lastMonth.atDay(1).toString() &&
+        uiState.filters.toDate == lastMonth.atEndOfMonth().toString()
+    val isDateGrouped = uiState.filters.sortOrder == TransactionSortOrder.DATE_DESC ||
+        uiState.filters.sortOrder == TransactionSortOrder.DATE_ASC
 
     val shouldLoadMore by remember {
         derivedStateOf {
@@ -84,7 +107,7 @@ fun TransactionsScreen(
         }
     }
 
-    LaunchedEffect(shouldLoadMore, uiState.hasMore, uiState.groups.size) {
+    LaunchedEffect(shouldLoadMore, uiState.hasMore, uiState.flatItems.size) {
         if (shouldLoadMore && uiState.hasMore && !uiState.loading) {
             onLoadMore()
         }
@@ -104,12 +127,13 @@ fun TransactionsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = Spacing.screen)
                         .padding(top = Spacing.md, bottom = Spacing.md),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.screen),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -118,21 +142,53 @@ fun TransactionsScreen(
                             style = typography.screenTitle,
                             color = colors.ink,
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(Radii.md))
-                                .background(colors.ink)
-                                .clickable(onClick = onAddTransaction)
-                                .semantics { contentDescription = "Nuevo movimiento" },
-                            contentAlignment = Alignment.Center,
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = colors.onInk,
-                                modifier = Modifier.size(22.dp),
-                            )
+                            if (uiState.summary.count > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(Radii.md))
+                                        .background(colors.surfaceSubtle)
+                                        .border(Hairline.width, colors.border, RoundedCornerShape(Radii.md))
+                                        .clickable(enabled = !uiState.exportingCsv, onClick = onExportFilteredCsv)
+                                        .semantics { contentDescription = "Exportar movimientos filtrados a CSV" },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (uiState.exportingCsv) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = colors.ink,
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FileUpload,
+                                            contentDescription = null,
+                                            tint = colors.ink,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(Radii.md))
+                                    .background(colors.ink)
+                                    .clickable(onClick = onAddTransaction)
+                                    .semantics { contentDescription = "Nuevo movimiento" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = colors.onInk,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
                     }
 
@@ -144,13 +200,57 @@ fun TransactionsScreen(
                         panelOpen = panelOpen,
                         onTogglePanel = { panelOpen = !panelOpen },
                         onClear = onResetFilters,
+                        modifier = Modifier.padding(horizontal = Spacing.screen),
                     )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = Spacing.screen),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        QuickChip("Este mes", isThisMonth) { onToggleMonth(thisMonth) }
+                        QuickChip("Mes pasado", isLastMonth) { onToggleMonth(lastMonth) }
+                        QuickChip("Gasto", uiState.filters.type == TransactionType.EXPENSE) {
+                            onToggleType(TransactionType.EXPENSE)
+                        }
+                        QuickChip("Ingreso", uiState.filters.type == TransactionType.INCOME) {
+                            onToggleType(TransactionType.INCOME)
+                        }
+                        QuickChip("Inversión", uiState.filters.type == TransactionType.INVESTMENT) {
+                            onToggleType(TransactionType.INVESTMENT)
+                        }
+                        QuickChip("Transf.", uiState.filters.type == TransactionType.TRANSFER) {
+                            onToggleType(TransactionType.TRANSFER)
+                        }
+                    }
+
+                    if (uiState.csvMessage != null) {
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = Spacing.screen)
+                                .clickable(onClick = onDismissCsvMessage),
+                        ) {
+                            OpenMoneyCard(
+                                variant = CardVariant.Tonal,
+                                contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
+                            ) {
+                                Text(
+                                    text = uiState.csvMessage,
+                                    style = typography.captionMedium,
+                                    color = colors.positive,
+                                )
+                            }
+                        }
+                    }
 
                     if (!uiState.loading && uiState.summary.count > 0) {
                         val noun = if (uiState.summary.count == 1) "movimiento" else "movimientos"
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(horizontal = Spacing.screen)
                                 .clip(RoundedCornerShape(Radii.md))
                                 .background(colors.surfaceSubtle)
                                 .padding(horizontal = Spacing.md, vertical = Spacing.sm + 2.dp),
@@ -181,7 +281,7 @@ fun TransactionsScreen(
                 }
             }
 
-            if (!uiState.loading && uiState.groups.isEmpty()) {
+            if (!uiState.loading && uiState.flatItems.isEmpty()) {
                 item(key = "empty") {
                     Box(modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.md)) {
                         OpenMoneyCard(variant = CardVariant.Tonal) {
@@ -197,7 +297,7 @@ fun TransactionsScreen(
                         }
                     }
                 }
-            } else {
+            } else if (isDateGrouped) {
                 uiState.groups.forEach { group ->
                     item(key = "section-${group.date}") {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -242,20 +342,30 @@ fun TransactionsScreen(
                         )
                     }
                 }
-                if (uiState.hasMore) {
-                    item(key = "loading-more") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(Spacing.lg),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.dp,
-                                color = colors.ink,
-                            )
-                        }
+            } else {
+                itemsIndexed(uiState.flatItems, key = { _, tx -> tx.id }) { index, tx ->
+                    TransactionRow(
+                        transaction = tx,
+                        onClick = { onTransactionClick(tx.id) },
+                        showDate = true,
+                        showDivider = index < uiState.flatItems.lastIndex,
+                    )
+                }
+            }
+
+            if (uiState.hasMore && uiState.flatItems.isNotEmpty()) {
+                item(key = "loading-more") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.lg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.ink,
+                        )
                     }
                 }
             }
@@ -321,6 +431,12 @@ fun TransactionsScreen(
                     toDate = uiState.filters.toDate,
                     onFromDateChange = onFromDateChange,
                     onToDateChange = onToDateChange,
+                    minAmount = uiState.filters.minAmount,
+                    maxAmount = uiState.filters.maxAmount,
+                    onMinAmountChange = onMinAmountChange,
+                    onMaxAmountChange = onMaxAmountChange,
+                    sortOrder = uiState.filters.sortOrder,
+                    onSortOrderChange = onSortOrderChange,
                 )
                 OpenMoneyButton(
                     label = "Aplicar filtros",
@@ -328,5 +444,35 @@ fun TransactionsScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun QuickChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = OpenMoneyTheme.colors
+    val typography = OpenMoneyTheme.typography
+    val shape = RoundedCornerShape(Radii.pill)
+    Box(
+        modifier = Modifier
+            .heightIn(min = 38.dp)
+            .clip(shape)
+            .background(if (selected) colors.ink else colors.surfaceSubtle, shape)
+            .then(
+                if (selected) Modifier else Modifier.border(Hairline.width, colors.border, shape),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = if (selected) typography.captionStrong else typography.captionMedium,
+            color = if (selected) colors.onInk else colors.ink,
+            maxLines = 1,
+        )
     }
 }

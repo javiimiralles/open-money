@@ -130,8 +130,22 @@ WHERE (:type IS NULL OR t.type = :type)
   AND (:categoryId IS NULL OR t.category_id = :categoryId)
   AND (:fromDate IS NULL OR t.date >= :fromDate)
   AND (:toDate IS NULL OR t.date <= :toDate)
-  AND (:search IS NULL OR t.notes LIKE ('%' || :search || '%') ESCAPE '\')
-ORDER BY t.date DESC, t.id DESC;
+  AND (:minAmount IS NULL OR t.amount >= :minAmount)
+  AND (:maxAmount IS NULL OR t.amount <= :maxAmount)
+  AND (
+      :search IS NULL
+      OR t.notes LIKE ('%' || :search || '%') ESCAPE '\'
+      OR c.name LIKE ('%' || :search || '%') ESCAPE '\'
+      OR a.name LIKE ('%' || :search || '%') ESCAPE '\'
+      OR da.name LIKE ('%' || :search || '%') ESCAPE '\'
+  )
+ORDER BY
+    CASE WHEN :sortOrder = 'date_asc' THEN t.date END ASC,
+    CASE WHEN :sortOrder = 'date_asc' THEN t.id END ASC,
+    CASE WHEN :sortOrder = 'amount_desc' THEN t.amount END DESC,
+    CASE WHEN :sortOrder = 'amount_asc' THEN t.amount END ASC,
+    t.date DESC,
+    t.id DESC;
 
 listFilteredPaged:
 SELECT
@@ -165,19 +179,44 @@ WHERE (:type IS NULL OR t.type = :type)
   AND (:categoryId IS NULL OR t.category_id = :categoryId)
   AND (:fromDate IS NULL OR t.date >= :fromDate)
   AND (:toDate IS NULL OR t.date <= :toDate)
-  AND (:search IS NULL OR t.notes LIKE ('%' || :search || '%') ESCAPE '\')
-ORDER BY t.date DESC, t.id DESC
+  AND (:minAmount IS NULL OR t.amount >= :minAmount)
+  AND (:maxAmount IS NULL OR t.amount <= :maxAmount)
+  AND (
+      :search IS NULL
+      OR t.notes LIKE ('%' || :search || '%') ESCAPE '\'
+      OR c.name LIKE ('%' || :search || '%') ESCAPE '\'
+      OR a.name LIKE ('%' || :search || '%') ESCAPE '\'
+      OR da.name LIKE ('%' || :search || '%') ESCAPE '\'
+  )
+ORDER BY
+    CASE WHEN :sortOrder = 'date_asc' THEN t.date END ASC,
+    CASE WHEN :sortOrder = 'date_asc' THEN t.id END ASC,
+    CASE WHEN :sortOrder = 'amount_desc' THEN t.amount END DESC,
+    CASE WHEN :sortOrder = 'amount_asc' THEN t.amount END ASC,
+    t.date DESC,
+    t.id DESC
 LIMIT :limit OFFSET :offset;
 
 countFiltered:
 SELECT COUNT(*) AS count
 FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN accounts da ON da.id = t.destination_account_id
 WHERE (:type IS NULL OR t.type = :type)
   AND (:accountId IS NULL OR t.account_id = :accountId OR t.destination_account_id = :accountId)
   AND (:categoryId IS NULL OR t.category_id = :categoryId)
   AND (:fromDate IS NULL OR t.date >= :fromDate)
   AND (:toDate IS NULL OR t.date <= :toDate)
-  AND (:search IS NULL OR t.notes LIKE ('%' || :search || '%') ESCAPE '\');
+  AND (:minAmount IS NULL OR t.amount >= :minAmount)
+  AND (:maxAmount IS NULL OR t.amount <= :maxAmount)
+  AND (
+      :search IS NULL
+      OR t.notes LIKE ('%' || :search || '%') ESCAPE '\'
+      OR c.name LIKE ('%' || :search || '%') ESCAPE '\'
+      OR a.name LIKE ('%' || :search || '%') ESCAPE '\'
+      OR da.name LIKE ('%' || :search || '%') ESCAPE '\'
+  );
 
 summarizeFiltered:
 SELECT
@@ -186,12 +225,23 @@ SELECT
     COALESCE(SUM(t.amount), 0.0) AS total,
     COUNT(*) AS count
 FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN accounts da ON da.id = t.destination_account_id
 WHERE (:type IS NULL OR t.type = :type)
   AND (:accountId IS NULL OR t.account_id = :accountId OR t.destination_account_id = :accountId)
   AND (:categoryId IS NULL OR t.category_id = :categoryId)
   AND (:fromDate IS NULL OR t.date >= :fromDate)
   AND (:toDate IS NULL OR t.date <= :toDate)
-  AND (:search IS NULL OR t.notes LIKE ('%' || :search || '%') ESCAPE '\')
+  AND (:minAmount IS NULL OR t.amount >= :minAmount)
+  AND (:maxAmount IS NULL OR t.amount <= :maxAmount)
+  AND (
+      :search IS NULL
+      OR t.notes LIKE ('%' || :search || '%') ESCAPE '\'
+      OR c.name LIKE ('%' || :search || '%') ESCAPE '\'
+      OR a.name LIKE ('%' || :search || '%') ESCAPE '\'
+      OR da.name LIKE ('%' || :search || '%') ESCAPE '\'
+  )
 GROUP BY t.type, t.currency;
 
 sumTotalsByTypeAndCurrency:
@@ -228,6 +278,92 @@ WHERE t.type = 'expense'
   AND t.date >= ? AND t.date <= ?
 GROUP BY t.category_id, t.currency
 ORDER BY total DESC;
+
+sumTotalsByCategoryAndType:
+SELECT
+    t.category_id,
+    c.name AS category_name,
+    c.icon AS category_icon,
+    t.currency AS currency,
+    COALESCE(SUM(t.amount), 0.0) AS total,
+    COUNT(*) AS tx_count
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.type = ?
+  AND t.date >= ? AND t.date <= ?
+GROUP BY t.category_id, t.currency
+ORDER BY total DESC;
+
+sumMonthlyTotalsForCategory:
+SELECT
+    substr(t.date, 1, 7) AS month,
+    t.currency AS currency,
+    COALESCE(SUM(t.amount), 0.0) AS total
+FROM transactions t
+WHERE t.type = :type
+  AND (
+      (:isUncategorized = 1 AND t.category_id IS NULL)
+      OR (:isUncategorized = 0 AND t.category_id = :categoryId)
+  )
+  AND t.date >= :fromDate AND t.date <= :toDate
+GROUP BY substr(t.date, 1, 7), t.currency
+ORDER BY month ASC;
+
+sumDailyExpenseTotals:
+SELECT
+    t.date,
+    t.currency AS currency,
+    COALESCE(SUM(t.amount), 0.0) AS total,
+    COUNT(*) AS tx_count
+FROM transactions t
+WHERE t.type = 'expense'
+  AND t.date >= ? AND t.date <= ?
+GROUP BY t.date, t.currency
+ORDER BY t.date ASC;
+
+sumExpenseBySourceAndCurrency:
+SELECT
+    t.source,
+    t.currency AS currency,
+    COALESCE(SUM(t.amount), 0.0) AS total,
+    COUNT(*) AS tx_count
+FROM transactions t
+WHERE t.type = 'expense'
+  AND t.date >= ? AND t.date <= ?
+GROUP BY t.source, t.currency;
+
+listFlowEntriesFromDate:
+SELECT
+    t.type,
+    t.date,
+    t.amount,
+    t.currency,
+    t.account_id,
+    t.destination_account_id,
+    t.destination_amount,
+    da.currency AS destination_currency
+FROM transactions t
+LEFT JOIN accounts da ON da.id = t.destination_account_id
+WHERE t.date >= ?
+ORDER BY t.date ASC, t.id ASC;
+
+listExpenseInsightsInRange:
+SELECT
+    t.id,
+    t.date,
+    t.amount,
+    t.currency,
+    t.category_id,
+    c.name AS category_name,
+    c.icon AS category_icon,
+    a.name AS account_name,
+    t.notes
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.type = 'expense'
+  AND t.date >= ? AND t.date <= ?
+ORDER BY t.date DESC, t.id DESC;
 
 deleteAll:
 DELETE FROM transactions;

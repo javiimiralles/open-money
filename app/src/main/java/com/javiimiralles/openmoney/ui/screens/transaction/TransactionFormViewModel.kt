@@ -17,9 +17,12 @@ import com.javiimiralles.openmoney.domain.TransferFormState
 import com.javiimiralles.openmoney.domain.applyTransferAmount
 import com.javiimiralles.openmoney.domain.applyTransferDestinationAmount
 import com.javiimiralles.openmoney.domain.applyTransferFxRate
+import com.javiimiralles.openmoney.domain.formatMoney
 import com.javiimiralles.openmoney.domain.formatNumberForField
 import com.javiimiralles.openmoney.domain.formatRate
+import com.javiimiralles.openmoney.domain.hasExpressionOperator
 import com.javiimiralles.openmoney.domain.parseAmount
+import com.javiimiralles.openmoney.domain.resolveAmountInput
 import com.javiimiralles.openmoney.domain.toAccountListItems
 import com.javiimiralles.openmoney.domain.todayIso
 import com.javiimiralles.openmoney.domain.transferDefaults
@@ -57,7 +60,9 @@ data class TransactionFormUiState(
     val errors: TransactionFormErrors = TransactionFormErrors(),
     val accountCards: List<AccountListItem> = emptyList(),
     val categoryOptions: List<SelectOption<Long>> = emptyList(),
+    val expressionPreview: String? = null,
     val isEditing: Boolean = false,
+    val editingTransactionId: Long? = null,
     val isCrossCurrency: Boolean = false,
     val loading: Boolean = false,
     val saving: Boolean = false,
@@ -67,6 +72,8 @@ data class TransactionFormUiState(
 class TransactionFormViewModel(
     private val transactionId: Long?,
     initialType: TransactionType,
+    private val initialAccountId: Long?,
+    private val duplicateFromId: Long?,
     private val accountsRepository: AccountsRepository,
     private val categoriesRepository: CategoriesRepository,
     private val exchangeRatesRepository: ExchangeRatesRepository,
@@ -80,6 +87,7 @@ class TransactionFormViewModel(
         TransactionFormUiState(
             values = TransactionFormValues(type = if (transactionId == null) initialType else TransactionType.EXPENSE),
             isEditing = transactionId != null,
+            editingTransactionId = transactionId,
             loading = true,
         ),
     )
@@ -91,7 +99,8 @@ class TransactionFormViewModel(
                 val accs = accountsRepository.listWithBalances()
                 val cats = categoriesRepository.getAll()
                 val latestRates = exchangeRatesRepository.getLatestRatesToEur()
-                val tx = transactionId?.let { transactionsRepository.getById(it) }
+                val sourceId = transactionId ?: duplicateFromId
+                val tx = sourceId?.let { transactionsRepository.getById(it) }
                 Triple(accs, cats, latestRates) to tx
             }
             accounts = loaded.first.first
@@ -99,8 +108,8 @@ class TransactionFormViewModel(
             rates = loaded.first.third
             val tx = loaded.second
 
-            val values = if (tx != null) {
-                TransactionFormValues(
+            val values = when {
+                tx != null && transactionId != null -> TransactionFormValues(
                     type = tx.type,
                     date = tx.date,
                     amount = formatNumberForField(tx.amount),
@@ -111,9 +120,22 @@ class TransactionFormViewModel(
                     destinationAmount = tx.destinationAmount?.let(::formatNumberForField).orEmpty(),
                     fxRate = tx.fxRate?.let(::formatRate).orEmpty(),
                 )
-            } else {
-                val primaryId = accounts.firstOrNull { it.isPrimary }?.id
-                _uiState.value.values.copy(accountId = primaryId)
+                tx != null && duplicateFromId != null -> TransactionFormValues(
+                    type = tx.type,
+                    date = todayIso(),
+                    amount = formatNumberForField(tx.amount),
+                    accountId = tx.accountId,
+                    categoryId = tx.categoryId ?: 0L,
+                    notes = tx.notes.orEmpty(),
+                    destinationAccountId = tx.destinationAccountId,
+                    destinationAmount = tx.destinationAmount?.let(::formatNumberForField).orEmpty(),
+                    fxRate = tx.fxRate?.let(::formatRate).orEmpty(),
+                )
+                else -> {
+                    val chosenAccountId = initialAccountId?.takeIf { id -> accounts.any { it.id == id } }
+                        ?: accounts.firstOrNull { it.isPrimary }?.id
+                    _uiState.value.values.copy(accountId = chosenAccountId)
+                }
             }
             publish(values, loading = false)
         }
@@ -130,6 +152,12 @@ class TransactionFormViewModel(
         val categoryOptions = categories
             .filter { it.kind.dbValue == values.type.dbValue }
             .map { SelectOption(it.name, it.id, it.icon) }
+        val currency = origin?.currency ?: "EUR"
+        val expressionPreview = if (hasExpressionOperator(values.amount)) {
+            resolveAmountInput(values.amount)?.let { "= ${formatMoney(it, currency)}" }
+        } else {
+            null
+        }
 
         _uiState.update {
             it.copy(
@@ -137,6 +165,7 @@ class TransactionFormViewModel(
                 errors = errors,
                 accountCards = toAccountListItems(accounts, rates),
                 categoryOptions = categoryOptions,
+                expressionPreview = expressionPreview,
                 isCrossCurrency = isCrossCurrency,
                 loading = loading,
             )
@@ -175,11 +204,25 @@ class TransactionFormViewModel(
     fun setAmount(amount: String) {
         val current = _uiState.value.values
         val updated = if (current.type == TransactionType.TRANSFER) {
-            current.applyTransfer(applyTransferAmount(current.toTransferState(), amount, accountRefs(), rates))
+            if (hasExpressionOperator(amount)) {
+                current.copy(amount = amount)
+            } else {
+                current.applyTransfer(applyTransferAmount(current.toTransferState(), amount, accountRefs(), rates))
+            }
         } else {
             current.copy(amount = amount)
         }
         publish(updated)
+    }
+
+    fun appendOperator(op: String) {
+        val current = _uiState.value.values.amount
+        if (op == "=") {
+            val evaluated = resolveAmountInput(current) ?: return
+            setAmount(formatNumberForField(evaluated))
+            return
+        }
+        setAmount(current + op)
     }
 
     fun setAccountId(accountId: Long) {
@@ -230,7 +273,7 @@ class TransactionFormViewModel(
     fun save(onSaved: () -> Unit) {
         val state = _uiState.value
         val values = state.values
-        val parsedAmount = parseAmount(values.amount)
+        val parsedAmount = resolveAmountInput(values.amount)
         val errors = TransactionFormErrors(
             amount = when {
                 values.amount.isBlank() || parsedAmount == null -> "Introduce un importe válido."
@@ -335,6 +378,8 @@ class TransactionFormViewModel(
         fun factory(
             transactionId: Long?,
             initialType: TransactionType,
+            initialAccountId: Long?,
+            duplicateFromId: Long?,
             accountsRepository: AccountsRepository,
             categoriesRepository: CategoriesRepository,
             exchangeRatesRepository: ExchangeRatesRepository,
@@ -345,6 +390,8 @@ class TransactionFormViewModel(
                 TransactionFormViewModel(
                     transactionId,
                     initialType,
+                    initialAccountId,
+                    duplicateFromId,
                     accountsRepository,
                     categoriesRepository,
                     exchangeRatesRepository,

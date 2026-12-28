@@ -14,6 +14,8 @@ data class DevSeedSummary(
     val accounts: Int,
     val transactions: Int,
     val recurringRules: Int,
+    val budgets: Int,
+    val savingsGoals: Int,
 )
 
 class DevSeedRepository(
@@ -102,10 +104,34 @@ class DevSeedRepository(
                 )
             }
 
+            dataset.budgets.forEach { budget ->
+                database.budgetQueries.insert(
+                    category_id = budget.categoryId,
+                    monthly_limit = budget.monthlyLimit,
+                    alert_threshold = budget.alertThreshold,
+                )
+            }
+
+            dataset.savingsGoals.forEach { goal ->
+                database.savingsGoalQueries.insert(
+                    name = goal.name,
+                    target_amount = goal.targetAmount,
+                    current_amount = goal.currentAmount,
+                    linked_account_id = goal.linkedAccountKey?.let { accountIds[it] },
+                    target_date = goal.targetDate,
+                    icon = goal.icon,
+                    color = goal.color,
+                    notes = goal.notes,
+                    archived = 0L,
+                )
+            }
+
             DevSeedSummary(
                 accounts = dataset.accounts.size,
                 transactions = txInputs.size,
                 recurringRules = dataset.recurringRules.size,
+                budgets = dataset.budgets.size,
+                savingsGoals = dataset.savingsGoals.size,
             )
         }
     }
@@ -119,6 +145,8 @@ class DevSeedRepository(
     private fun clearUserDataInTransaction() {
         database.transactionQueries.deleteAll()
         database.recurringRuleQueries.deleteAll()
+        database.budgetQueries.deleteAll()
+        database.savingsGoalQueries.deleteAll()
         database.categoryQueries.deleteAll()
         database.accountQueries.deleteAll()
         database.exchangeRateQueries.deleteAll()

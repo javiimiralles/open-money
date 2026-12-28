@@ -5,8 +5,10 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.javiimiralles.openmoney.data.model.AppearanceMode
 import com.javiimiralles.openmoney.data.repository.BackupRepository
 import com.javiimiralles.openmoney.data.repository.DevSeedRepository
+import com.javiimiralles.openmoney.data.repository.SettingsRepository
 import com.javiimiralles.openmoney.data.repository.TransactionsRepository
 import com.javiimiralles.openmoney.domain.BackupFormat
 import com.javiimiralles.openmoney.domain.BackupValidationError
@@ -34,6 +36,8 @@ enum class DevDataBusyAction {
 }
 
 data class SettingsUiState(
+    val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
+    val balancesHidden: Boolean = false,
     val backupBusy: BackupBusyAction? = null,
     val backupMessage: String? = null,
     val backupError: String? = null,
@@ -46,9 +50,35 @@ class SettingsViewModel(
     private val backupRepository: BackupRepository,
     private val transactionsRepository: TransactionsRepository,
     private val devSeedRepository: DevSeedRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            settingsRepository.observeAppearanceMode().collect { mode ->
+                _uiState.update { it.copy(appearanceMode = mode) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.observeBalancesHidden().collect { hidden ->
+                _uiState.update { it.copy(balancesHidden = hidden) }
+            }
+        }
+    }
+
+    fun setAppearanceMode(mode: AppearanceMode) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { settingsRepository.setAppearanceMode(mode) }
+        }
+    }
+
+    fun setBalancesHidden(hidden: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { settingsRepository.setBalancesHidden(hidden) }
+        }
+    }
 
     private val timestampFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
 
@@ -137,7 +167,8 @@ class SettingsViewModel(
                 _uiState.update {
                     it.copy(
                         devMessage = "Datos de prueba generados: ${summary.accounts} cuentas, " +
-                            "${summary.transactions} movimientos y ${summary.recurringRules} reglas recurrentes.",
+                            "${summary.transactions} movimientos, ${summary.recurringRules} reglas, " +
+                            "${summary.budgets} presupuestos y ${summary.savingsGoals} metas.",
                     )
                 }
             } catch (_: Exception) {
@@ -169,10 +200,11 @@ class SettingsViewModel(
             backupRepository: BackupRepository,
             transactionsRepository: TransactionsRepository,
             devSeedRepository: DevSeedRepository,
+            settingsRepository: SettingsRepository,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                SettingsViewModel(backupRepository, transactionsRepository, devSeedRepository) as T
+                SettingsViewModel(backupRepository, transactionsRepository, devSeedRepository, settingsRepository) as T
         }
     }
 }

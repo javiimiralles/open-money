@@ -1,0 +1,78 @@
+CREATE TABLE budgets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_id INTEGER NOT NULL UNIQUE REFERENCES categories(id) ON DELETE CASCADE,
+    monthly_limit REAL NOT NULL,
+    alert_threshold REAL NOT NULL DEFAULT 0.8,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX idx_budgets_category ON budgets(category_id);
+
+listAllBudgetsWithCategory:
+SELECT
+    b.id,
+    b.category_id,
+    b.monthly_limit,
+    b.alert_threshold,
+    b.created_at,
+    b.updated_at,
+    c.name AS category_name,
+    c.icon AS category_icon
+FROM budgets b
+JOIN categories c ON c.id = b.category_id
+ORDER BY c.name COLLATE NOCASE ASC;
+
+getBudgetById:
+SELECT
+    b.id,
+    b.category_id,
+    b.monthly_limit,
+    b.alert_threshold,
+    b.created_at,
+    b.updated_at,
+    c.name AS category_name,
+    c.icon AS category_icon
+FROM budgets b
+JOIN categories c ON c.id = b.category_id
+WHERE b.id = ?;
+
+getBudgetByCategoryId:
+SELECT
+    b.id,
+    b.category_id,
+    b.monthly_limit,
+    b.alert_threshold,
+    b.created_at,
+    b.updated_at,
+    c.name AS category_name,
+    c.icon AS category_icon
+FROM budgets b
+JOIN categories c ON c.id = b.category_id
+WHERE b.category_id = ?;
+
+selectAllRaw:
+SELECT id, category_id, monthly_limit, alert_threshold, created_at, updated_at
+FROM budgets;
+
+insert:
+INSERT INTO budgets (category_id, monthly_limit, alert_threshold)
+VALUES (?, ?, ?);
+
+insertRaw:
+INSERT INTO budgets (id, category_id, monthly_limit, alert_threshold, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+update:
+UPDATE budgets
+SET monthly_limit = ?, alert_threshold = ?, updated_at = datetime('now')
+WHERE id = ?;
+
+deleteById:
+DELETE FROM budgets WHERE id = ?;
+
+deleteAll:
+DELETE FROM budgets;
+
+lastInsertRowId:
+SELECT last_insert_rowid() AS id;

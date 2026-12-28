@@ -142,6 +142,93 @@ class BackupFormatTest {
         assertEquals(JsonPrimitive(11), parsed.data.getValue("transactions")[1]["recurring_rule_id"])
     }
 
+    @Test
+    fun roundTripsOptionalBudgetsAndSavingsGoals() {
+        val base = validFile()
+        val withExtras = base.copy(
+            data = linkedMapOf<String, List<JsonObject>>().apply {
+                putAll(base.data)
+                put(
+                    "budgets",
+                    listOf(
+                        JsonObject(
+                            mapOf(
+                                "id" to JsonPrimitive(1),
+                                "category_id" to JsonPrimitive(1),
+                                "monthly_limit" to JsonPrimitive(300),
+                                "alert_threshold" to JsonPrimitive(0.8),
+                                "created_at" to JsonPrimitive("2026-09-01"),
+                                "updated_at" to JsonPrimitive("2026-09-01"),
+                            ),
+                        ),
+                    ),
+                )
+                put(
+                    "savings_goals",
+                    listOf(
+                        JsonObject(
+                            mapOf(
+                                "id" to JsonPrimitive(1),
+                                "name" to JsonPrimitive("Viaje"),
+                                "target_amount" to JsonPrimitive(2000),
+                                "current_amount" to JsonPrimitive(500),
+                                "linked_account_id" to JsonPrimitive(1),
+                                "target_date" to JsonPrimitive("2027-06-01"),
+                                "icon" to JsonPrimitive("airplane"),
+                                "color" to JsonPrimitive("#2563eb"),
+                                "notes" to JsonNull,
+                                "archived" to JsonPrimitive(0),
+                                "created_at" to JsonPrimitive("2026-09-01"),
+                                "updated_at" to JsonPrimitive("2026-09-01"),
+                            ),
+                        ),
+                    ),
+                )
+            },
+        )
+        val parsed = BackupFormat.parseBackup(BackupFormat.serializeBackup(withExtras), schemaVersion)
+        assertEquals(withExtras, parsed)
+    }
+
+    @Test
+    fun rejectsDanglingBudgetAndGoalReferences() {
+        val base = validFile()
+        val badBudget = base.copy(
+            data = base.data + (
+                "budgets" to listOf(
+                    JsonObject(
+                        mapOf(
+                            "id" to JsonPrimitive(1),
+                            "category_id" to JsonPrimitive(999),
+                            "monthly_limit" to JsonPrimitive(100),
+                        ),
+                    ),
+                )
+                ),
+        )
+        assertErrorContains("budgets.category_id referencia una fila inexistente de categories") {
+            BackupFormat.parseBackup(BackupFormat.serializeBackup(badBudget), schemaVersion)
+        }
+
+        val badGoal = base.copy(
+            data = base.data + (
+                "savings_goals" to listOf(
+                    JsonObject(
+                        mapOf(
+                            "id" to JsonPrimitive(1),
+                            "name" to JsonPrimitive("Meta"),
+                            "target_amount" to JsonPrimitive(500),
+                            "linked_account_id" to JsonPrimitive(999),
+                        ),
+                    ),
+                )
+                ),
+        )
+        assertErrorContains("savings_goals.linked_account_id referencia una fila inexistente de accounts") {
+            BackupFormat.parseBackup(BackupFormat.serializeBackup(badGoal), schemaVersion)
+        }
+    }
+
     private fun assertErrorContains(expected: String, block: () -> Unit) {
         try {
             block()

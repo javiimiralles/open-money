@@ -8,8 +8,14 @@ import com.javiimiralles.openmoney.data.db.ListFilteredPaged
 import com.javiimiralles.openmoney.data.db.OpenMoneyDatabase
 import com.javiimiralles.openmoney.data.db.SummarizeFiltered
 import com.javiimiralles.openmoney.data.model.CategoryExpenseTotal
+import com.javiimiralles.openmoney.data.model.CategoryTypeTotal
+import com.javiimiralles.openmoney.data.model.DailyExpenseTotal
+import com.javiimiralles.openmoney.data.model.ExpenseInsightRow
 import com.javiimiralles.openmoney.data.model.MonthTypeCurrencyTotal
+import com.javiimiralles.openmoney.data.model.MonthlyCategoryTotal
+import com.javiimiralles.openmoney.data.model.SourceCurrencyTotal
 import com.javiimiralles.openmoney.data.model.TransactionFilters
+import com.javiimiralles.openmoney.data.model.TransactionFlowEntry
 import com.javiimiralles.openmoney.data.model.TransactionInput
 import com.javiimiralles.openmoney.data.model.TransactionSource
 import com.javiimiralles.openmoney.data.model.TransactionSummary
@@ -134,7 +140,10 @@ class TransactionsRepository(
             categoryId = filters.categoryId,
             fromDate = filters.fromDate,
             toDate = filters.toDate,
+            minAmount = filters.minAmount,
+            maxAmount = filters.maxAmount,
             search = normalizeSearch(filters.search),
+            sortOrder = filters.sortOrder.dbValue,
         ).executeAsList().map(::mapListFiltered)
 
     fun listFilteredPaged(
@@ -148,7 +157,10 @@ class TransactionsRepository(
             categoryId = filters.categoryId,
             fromDate = filters.fromDate,
             toDate = filters.toDate,
+            minAmount = filters.minAmount,
+            maxAmount = filters.maxAmount,
             search = normalizeSearch(filters.search),
+            sortOrder = filters.sortOrder.dbValue,
             limit = limit,
             offset = offset,
         ).executeAsList().map(::mapListFilteredPaged)
@@ -160,7 +172,10 @@ class TransactionsRepository(
             categoryId = null,
             fromDate = null,
             toDate = null,
+            minAmount = null,
+            maxAmount = null,
             search = null,
+            sortOrder = "date_desc",
             limit = limit,
             offset = 0L,
         ).asFlow().mapToList(ioDispatcher).map { rows -> rows.map(::mapListFilteredPaged) }
@@ -175,7 +190,10 @@ class TransactionsRepository(
             categoryId = filters.categoryId,
             fromDate = filters.fromDate,
             toDate = filters.toDate,
+            minAmount = filters.minAmount,
+            maxAmount = filters.maxAmount,
             search = normalizeSearch(filters.search),
+            sortOrder = filters.sortOrder.dbValue,
             limit = limit,
             offset = 0L,
         ).asFlow().mapToList(ioDispatcher).map { rows -> rows.map(::mapListFilteredPaged) }
@@ -187,6 +205,8 @@ class TransactionsRepository(
             categoryId = filters.categoryId,
             fromDate = filters.fromDate,
             toDate = filters.toDate,
+            minAmount = filters.minAmount,
+            maxAmount = filters.maxAmount,
             search = normalizeSearch(filters.search),
         ).executeAsOne()
 
@@ -198,6 +218,8 @@ class TransactionsRepository(
                 categoryId = filters.categoryId,
                 fromDate = filters.fromDate,
                 toDate = filters.toDate,
+                minAmount = filters.minAmount,
+                maxAmount = filters.maxAmount,
                 search = normalizeSearch(filters.search),
             ).executeAsList(),
         )
@@ -209,6 +231,8 @@ class TransactionsRepository(
             categoryId = filters.categoryId,
             fromDate = filters.fromDate,
             toDate = filters.toDate,
+            minAmount = filters.minAmount,
+            maxAmount = filters.maxAmount,
             search = normalizeSearch(filters.search),
         ).asFlow().mapToList(ioDispatcher).map(::reduceSummary)
 
@@ -284,6 +308,137 @@ class TransactionsRepository(
                         categoryName = row.category_name,
                         currency = row.currency,
                         total = row.total,
+                    )
+                }
+            }
+
+    fun sumTotalsByCategoryAndType(
+        type: TransactionType,
+        fromDate: String,
+        toDate: String,
+    ): List<CategoryTypeTotal> =
+        queries.sumTotalsByCategoryAndType(type.dbValue, fromDate, toDate).executeAsList().map { row ->
+            CategoryTypeTotal(
+                categoryId = row.category_id,
+                categoryName = row.category_name,
+                categoryIcon = row.category_icon,
+                currency = row.currency,
+                total = row.total,
+                txCount = row.tx_count.toInt(),
+            )
+        }
+
+    fun observeTotalsByCategoryAndType(
+        type: TransactionType,
+        fromDate: String,
+        toDate: String,
+    ): Flow<List<CategoryTypeTotal>> =
+        queries.sumTotalsByCategoryAndType(type.dbValue, fromDate, toDate)
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows ->
+                rows.map { row ->
+                    CategoryTypeTotal(
+                        categoryId = row.category_id,
+                        categoryName = row.category_name,
+                        categoryIcon = row.category_icon,
+                        currency = row.currency,
+                        total = row.total,
+                        txCount = row.tx_count.toInt(),
+                    )
+                }
+            }
+
+    fun observeMonthlyTotalsForCategory(
+        type: TransactionType,
+        categoryId: Long?,
+        fromDate: String,
+        toDate: String,
+    ): Flow<List<MonthlyCategoryTotal>> =
+        queries.sumMonthlyTotalsForCategory(
+            type = type.dbValue,
+            isUncategorized = if (categoryId == null) 1L else 0L,
+            categoryId = categoryId,
+            fromDate = fromDate,
+            toDate = toDate,
+        )
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows ->
+                rows.map { row ->
+                    MonthlyCategoryTotal(
+                        month = row.month,
+                        currency = row.currency,
+                        total = row.total,
+                    )
+                }
+            }
+
+    fun observeDailyExpenseTotals(fromDate: String, toDate: String): Flow<List<DailyExpenseTotal>> =
+        queries.sumDailyExpenseTotals(fromDate, toDate)
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows ->
+                rows.map { row ->
+                    DailyExpenseTotal(
+                        date = row.date,
+                        currency = row.currency,
+                        total = row.total,
+                        txCount = row.tx_count.toInt(),
+                    )
+                }
+            }
+
+    fun observeExpenseBySourceAndCurrency(fromDate: String, toDate: String): Flow<List<SourceCurrencyTotal>> =
+        queries.sumExpenseBySourceAndCurrency(fromDate, toDate)
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows ->
+                rows.map { row ->
+                    SourceCurrencyTotal(
+                        source = TransactionSource.fromDb(row.source),
+                        currency = row.currency,
+                        total = row.total,
+                        txCount = row.tx_count.toInt(),
+                    )
+                }
+            }
+
+    fun observeFlowEntriesFromDate(fromDate: String): Flow<List<TransactionFlowEntry>> =
+        queries.listFlowEntriesFromDate(fromDate)
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows ->
+                rows.map { row ->
+                    TransactionFlowEntry(
+                        type = TransactionType.fromDb(row.type),
+                        date = row.date,
+                        amount = row.amount,
+                        currency = row.currency,
+                        accountId = row.account_id,
+                        destinationAccountId = row.destination_account_id,
+                        destinationAmount = row.destination_amount,
+                        destinationCurrency = row.destination_currency,
+                    )
+                }
+            }
+
+    fun observeExpenseInsightsInRange(fromDate: String, toDate: String): Flow<List<ExpenseInsightRow>> =
+        queries.listExpenseInsightsInRange(fromDate, toDate)
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows ->
+                rows.map { row ->
+                    ExpenseInsightRow(
+                        id = row.id,
+                        date = row.date,
+                        amount = row.amount,
+                        currency = row.currency,
+                        categoryId = row.category_id,
+                        categoryName = row.category_name,
+                        categoryIcon = row.category_icon,
+                        accountName = row.account_name,
+                        notes = row.notes,
                     )
                 }
             }

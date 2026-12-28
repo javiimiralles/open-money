@@ -20,10 +20,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
@@ -31,6 +34,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,18 +51,32 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.javiimiralles.openmoney.BuildConfig
+import com.javiimiralles.openmoney.data.model.AppearanceMode
 import com.javiimiralles.openmoney.ui.components.CardVariant
 import com.javiimiralles.openmoney.ui.components.OpenMoneyCard
+import com.javiimiralles.openmoney.ui.components.SegmentedControl
+import com.javiimiralles.openmoney.ui.components.SegmentedOption
 import com.javiimiralles.openmoney.ui.theme.Hairline
 import com.javiimiralles.openmoney.ui.theme.OpenMoneyTheme
 import com.javiimiralles.openmoney.ui.theme.Radii
 import com.javiimiralles.openmoney.ui.theme.Spacing
 
+private val APPEARANCE_OPTIONS = listOf(
+    SegmentedOption(AppearanceMode.SYSTEM.label, AppearanceMode.SYSTEM),
+    SegmentedOption(AppearanceMode.LIGHT.label, AppearanceMode.LIGHT),
+    SegmentedOption(AppearanceMode.DARK.label, AppearanceMode.DARK),
+)
+
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
     onManageRecurring: () -> Unit,
+    onManageBudgets: () -> Unit,
+    onManageGoals: () -> Unit,
     onManageCategories: () -> Unit,
+    onManageExchangeRates: () -> Unit,
+    onAppearanceModeChange: (AppearanceMode) -> Unit,
+    onBalancesHiddenChange: (Boolean) -> Unit,
     onExportBackup: () -> Unit,
     onImportBackupUri: (android.net.Uri) -> Unit,
     onExportCsv: () -> Unit,
@@ -104,13 +123,89 @@ fun SettingsScreen(
                 showDivider = true,
             )
             SettingsActionRow(
+                icon = Icons.Rounded.PieChart,
+                title = "Presupuestos",
+                subtitle = "Límites de gasto mensual por categoría",
+                onClick = onManageBudgets,
+                showChevron = true,
+                showDivider = true,
+            )
+            SettingsActionRow(
+                icon = Icons.Rounded.Savings,
+                title = "Metas de ahorro",
+                subtitle = "Objetivos de ahorro y seguimiento de progreso",
+                onClick = onManageGoals,
+                showChevron = true,
+                showDivider = true,
+            )
+            SettingsActionRow(
                 icon = Icons.Rounded.Category,
                 title = "Categorías",
                 subtitle = "Clasificación e iconos de movimientos",
                 onClick = onManageCategories,
                 showChevron = true,
+                showDivider = true,
+            )
+            SettingsActionRow(
+                icon = Icons.Rounded.CurrencyExchange,
+                title = "Tipos de cambio",
+                subtitle = "Tasas manuales contra EUR",
+                onClick = onManageExchangeRates,
+                showChevron = true,
                 showDivider = false,
             )
+        }
+
+        SettingsGroup(title = "APARIENCIA Y PRIVACIDAD") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Text("Tema", style = typography.bodyMdMedium, color = colors.ink)
+                SegmentedControl(
+                    options = APPEARANCE_OPTIONS,
+                    value = uiState.appearanceMode,
+                    onChange = onAppearanceModeChange,
+                )
+            }
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = Spacing.lg),
+                thickness = Hairline.width,
+                color = colors.border,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 60.dp)
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+                ) {
+                    Text("Ocultar saldos", style = typography.bodyMdMedium, color = colors.ink)
+                    Text(
+                        "Enmascara los importes en Panel y detalle de cuenta",
+                        style = typography.caption,
+                        color = colors.textMuted,
+                    )
+                }
+                Switch(
+                    checked = uiState.balancesHidden,
+                    onCheckedChange = onBalancesHiddenChange,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = colors.ink,
+                        checkedThumbColor = colors.onInk,
+                        uncheckedTrackColor = colors.canvas,
+                        uncheckedBorderColor = colors.border,
+                        uncheckedThumbColor = colors.textMuted,
+                    ),
+                )
+            }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

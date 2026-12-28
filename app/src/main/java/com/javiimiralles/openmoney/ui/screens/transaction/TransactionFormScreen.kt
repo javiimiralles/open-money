@@ -3,12 +3,14 @@ package com.javiimiralles.openmoney.ui.screens.transaction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +34,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.javiimiralles.openmoney.data.model.TransactionType
+import com.javiimiralles.openmoney.domain.todayIso
+import java.time.LocalDate
 import com.javiimiralles.openmoney.ui.components.AccountCardScroller
 import com.javiimiralles.openmoney.ui.components.ButtonVariant
 import com.javiimiralles.openmoney.ui.components.CardVariant
@@ -61,6 +65,7 @@ fun TransactionFormScreen(
     onTypeChange: (TransactionType) -> Unit,
     onDateChange: (String) -> Unit,
     onAmountChange: (String) -> Unit,
+    onAppendOperator: (String) -> Unit,
     onAccountChange: (Long) -> Unit,
     onDestinationAccountChange: (Long) -> Unit,
     onFxRateChange: (String) -> Unit,
@@ -68,6 +73,8 @@ fun TransactionFormScreen(
     onCategoryChange: (Long) -> Unit,
     onNotesChange: (String) -> Unit,
     onSave: () -> Unit,
+    onDuplicate: (Long) -> Unit,
+    onMakeRecurring: (Long) -> Unit,
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -97,7 +104,9 @@ fun TransactionFormScreen(
         HeroAmountInput(
             value = uiState.values.amount,
             currency = selectedAccountCurrency,
+            expressionPreview = uiState.expressionPreview,
             onValueChange = onAmountChange,
+            onAppendOperator = onAppendOperator,
             error = uiState.errors.amount,
             modifier = Modifier.padding(horizontal = Spacing.screen),
         )
@@ -209,13 +218,23 @@ fun TransactionFormScreen(
             )
         }
 
-        DateField(
-            label = "Fecha",
-            value = uiState.values.date,
-            onChange = { iso -> if (iso != null) onDateChange(iso) },
-            clearable = false,
+        val today = remember { todayIso() }
+        val yesterday = remember { LocalDate.parse(today).minusDays(1).toString() }
+        Column(
             modifier = Modifier.padding(horizontal = Spacing.screen),
-        )
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                DateShortcutPill("Hoy", uiState.values.date == today) { onDateChange(today) }
+                DateShortcutPill("Ayer", uiState.values.date == yesterday) { onDateChange(yesterday) }
+            }
+            DateField(
+                label = "Fecha",
+                value = uiState.values.date,
+                onChange = { iso -> if (iso != null) onDateChange(iso) },
+                clearable = false,
+            )
+        }
 
         OpenMoneyTextField(
             label = "Notas (opcional)",
@@ -236,7 +255,19 @@ fun TransactionFormScreen(
                 loading = uiState.saving,
                 onClick = onSave,
             )
-            if (uiState.isEditing) {
+            if (uiState.isEditing && uiState.editingTransactionId != null) {
+                OpenMoneyButton(
+                    label = "Duplicar movimiento",
+                    variant = ButtonVariant.Secondary,
+                    onClick = { onDuplicate(uiState.editingTransactionId) },
+                )
+                if (uiState.values.type != TransactionType.INVESTMENT) {
+                    OpenMoneyButton(
+                        label = "Hacer recurrente",
+                        variant = ButtonVariant.Tertiary,
+                        onClick = { onMakeRecurring(uiState.editingTransactionId) },
+                    )
+                }
                 OpenMoneyButton(
                     label = "Eliminar movimiento",
                     variant = ButtonVariant.Destructive,
@@ -274,11 +305,15 @@ fun TransactionFormScreen(
     }
 }
 
+private val EXPRESSION_OPERATORS = listOf("+", "-", "×", "÷", "=")
+
 @Composable
 private fun HeroAmountInput(
     value: String,
     currency: String,
+    expressionPreview: String?,
     onValueChange: (String) -> Unit,
+    onAppendOperator: (String) -> Unit,
     error: String?,
     modifier: Modifier = Modifier,
 ) {
@@ -296,7 +331,27 @@ private fun HeroAmountInput(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Text(text = "Importe", style = typography.bodySmMedium, color = colors.textSecondary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = "Importe", style = typography.bodySmMedium, color = colors.textSecondary)
+            if (expressionPreview != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(Radii.pill))
+                        .background(colors.positiveSubtle)
+                        .padding(horizontal = Spacing.sm, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = expressionPreview,
+                        style = typography.captionStrong.copy(fontFeatureSettings = "tnum"),
+                        color = colors.positive,
+                    )
+                }
+            }
+        }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -336,8 +391,59 @@ private fun HeroAmountInput(
                 }
             },
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            EXPRESSION_OPERATORS.forEach { op ->
+                val isEquals = op == "="
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(Radii.md))
+                        .background(if (isEquals) colors.ink else colors.surfaceSubtle)
+                        .border(
+                            Hairline.width,
+                            if (isEquals) colors.ink else colors.border,
+                            RoundedCornerShape(Radii.md),
+                        )
+                        .clickable { onAppendOperator(op) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = op,
+                        style = typography.topBarTitle,
+                        color = if (isEquals) colors.onInk else colors.ink,
+                    )
+                }
+            }
+        }
         if (error != null) {
             Text(text = error, style = typography.caption, color = colors.negative)
         }
+    }
+}
+
+@Composable
+private fun DateShortcutPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = OpenMoneyTheme.colors
+    val typography = OpenMoneyTheme.typography
+    val shape = RoundedCornerShape(Radii.pill)
+    Box(
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .clip(shape)
+            .background(if (selected) colors.ink else colors.surfaceSubtle, shape)
+            .border(Hairline.width, if (selected) colors.ink else colors.border, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = if (selected) typography.captionStrong else typography.captionMedium,
+            color = if (selected) colors.onInk else colors.ink,
+        )
     }
 }

@@ -108,6 +108,36 @@ class BackupRepository(
                 ),
             )
         }
+        val budgets = database.budgetQueries.selectAllRaw().executeAsList().map { row ->
+            JsonObject(
+                mapOf(
+                    "id" to JsonPrimitive(row.id),
+                    "category_id" to JsonPrimitive(row.category_id),
+                    "monthly_limit" to JsonPrimitive(row.monthly_limit),
+                    "alert_threshold" to JsonPrimitive(row.alert_threshold),
+                    "created_at" to JsonPrimitive(row.created_at),
+                    "updated_at" to JsonPrimitive(row.updated_at),
+                ),
+            )
+        }
+        val savingsGoals = database.savingsGoalQueries.selectAllRaw().executeAsList().map { row ->
+            JsonObject(
+                mapOf(
+                    "id" to JsonPrimitive(row.id),
+                    "name" to JsonPrimitive(row.name),
+                    "target_amount" to JsonPrimitive(row.target_amount),
+                    "current_amount" to JsonPrimitive(row.current_amount),
+                    "linked_account_id" to row.linked_account_id.toJson(),
+                    "target_date" to row.target_date.toJson(),
+                    "icon" to row.icon.toJson(),
+                    "color" to row.color.toJson(),
+                    "notes" to row.notes.toJson(),
+                    "archived" to JsonPrimitive(row.archived),
+                    "created_at" to JsonPrimitive(row.created_at),
+                    "updated_at" to JsonPrimitive(row.updated_at),
+                ),
+            )
+        }
 
         return BackupFile(
             app = BackupFormat.APP_ID,
@@ -121,6 +151,8 @@ class BackupRepository(
                 "recurring_rules" to recurringRules,
                 "exchange_rates" to exchangeRates,
                 "settings" to settings,
+                "budgets" to budgets,
+                "savings_goals" to savingsGoals,
             ),
         )
     }
@@ -142,6 +174,8 @@ class BackupRepository(
             // Delete in FK-safe order
             database.transactionQueries.deleteAll()
             database.recurringRuleQueries.deleteAll()
+            database.budgetQueries.deleteAll()
+            database.savingsGoalQueries.deleteAll()
             database.categoryQueries.deleteAll()
             database.accountQueries.deleteAll()
             database.exchangeRateQueries.deleteAll()
@@ -231,6 +265,34 @@ class BackupRepository(
                 val key = row.optionalString("key") ?: return@forEach
                 val value = row.optionalString("value") ?: ""
                 database.settingQueries.upsert(key = key, value_ = value)
+            }
+
+            validated.data["budgets"].orEmpty().forEach { row ->
+                database.budgetQueries.insertRaw(
+                    id = row.requiredLong("id"),
+                    category_id = row.requiredLong("category_id"),
+                    monthly_limit = row.optionalDouble("monthly_limit") ?: 0.0,
+                    alert_threshold = row.optionalDouble("alert_threshold") ?: 0.8,
+                    created_at = row.optionalString("created_at") ?: now,
+                    updated_at = row.optionalString("updated_at") ?: now,
+                )
+            }
+
+            validated.data["savings_goals"].orEmpty().forEach { row ->
+                database.savingsGoalQueries.insertRaw(
+                    id = row.requiredLong("id"),
+                    name = row.optionalString("name") ?: "",
+                    target_amount = row.optionalDouble("target_amount") ?: 0.0,
+                    current_amount = row.optionalDouble("current_amount") ?: 0.0,
+                    linked_account_id = row.optionalLong("linked_account_id"),
+                    target_date = row.optionalString("target_date"),
+                    icon = row.optionalString("icon"),
+                    color = row.optionalString("color"),
+                    notes = row.optionalString("notes"),
+                    archived = row.optionalLong("archived") ?: 0L,
+                    created_at = row.optionalString("created_at") ?: now,
+                    updated_at = row.optionalString("updated_at") ?: now,
+                )
             }
         }
     }

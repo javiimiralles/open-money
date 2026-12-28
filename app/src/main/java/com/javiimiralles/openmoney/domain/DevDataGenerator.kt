@@ -64,11 +64,30 @@ data class DevExchangeRateDraft(
     val rateToEur: Double,
 )
 
+data class DevBudgetDraft(
+    val categoryId: Long,
+    val monthlyLimit: Double,
+    val alertThreshold: Double = 0.8,
+)
+
+data class DevSavingsGoalDraft(
+    val name: String,
+    val targetAmount: Double,
+    val currentAmount: Double = 0.0,
+    val linkedAccountKey: String? = null,
+    val targetDate: String? = null,
+    val icon: String? = null,
+    val color: String? = null,
+    val notes: String? = null,
+)
+
 data class DevDataset(
     val accounts: List<DevAccountSpec>,
     val transactions: List<DevTransactionDraft>,
     val recurringRules: List<DevRecurringRuleDraft>,
     val exchangeRates: List<DevExchangeRateDraft>,
+    val budgets: List<DevBudgetDraft>,
+    val savingsGoals: List<DevSavingsGoalDraft>,
 )
 
 object DevDataGenerator {
@@ -236,8 +255,47 @@ object DevDataGenerator {
             exchangeRates = DEV_RATES_TO_EUR.map { (currency, rate) ->
                 DevExchangeRateDraft(currency = currency, rateToEur = rate)
             },
+            budgets = buildBudgets(),
+            savingsGoals = buildSavingsGoals(today),
         )
     }
+
+    private fun buildBudgets(): List<DevBudgetDraft> = listOf(
+        DevBudgetDraft(categoryId = 8, monthlyLimit = 420.0, alertThreshold = 0.8),
+        DevBudgetDraft(categoryId = 18, monthlyLimit = 220.0, alertThreshold = 0.8),
+        DevBudgetDraft(categoryId = 9, monthlyLimit = 180.0, alertThreshold = 0.8),
+        DevBudgetDraft(categoryId = 11, monthlyLimit = 120.0, alertThreshold = 0.8),
+        DevBudgetDraft(categoryId = 19, monthlyLimit = 40.0, alertThreshold = 0.9),
+    )
+
+    private fun buildSavingsGoals(today: LocalDate): List<DevSavingsGoalDraft> = listOf(
+        DevSavingsGoalDraft(
+            name = "Fondo de emergencia",
+            targetAmount = 10_000.0,
+            linkedAccountKey = "savings",
+            icon = "piggy-bank",
+            color = "#16a34a",
+            notes = "6 meses de gastos esenciales",
+        ),
+        DevSavingsGoalDraft(
+            name = "Viaje a Japón",
+            targetAmount = 3_500.0,
+            currentAmount = 1_450.0,
+            targetDate = today.plusMonths(8).toString(),
+            icon = "airplane",
+            color = "#2563eb",
+            notes = "Vuelos, alojamiento y trenes",
+        ),
+        DevSavingsGoalDraft(
+            name = "Renovar portátil",
+            targetAmount = 1_800.0,
+            currentAmount = 650.0,
+            targetDate = today.plusMonths(5).toString(),
+            icon = "cellphone",
+            color = "#18181b",
+            notes = "Equipo de trabajo",
+        ),
+    )
 
     private fun push(
         transactions: MutableList<DevTransactionDraft>,

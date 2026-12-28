@@ -1,0 +1,101 @@
+CREATE TABLE savings_goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    target_amount REAL NOT NULL,
+    current_amount REAL NOT NULL DEFAULT 0,
+    linked_account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    target_date TEXT,
+    icon TEXT,
+    color TEXT,
+    notes TEXT,
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX idx_savings_goals_account ON savings_goals(linked_account_id);
+
+listAllGoalsWithAccount:
+SELECT
+    g.id,
+    g.name,
+    g.target_amount,
+    g.current_amount,
+    g.linked_account_id,
+    g.target_date,
+    g.icon,
+    g.color,
+    g.notes,
+    g.archived,
+    g.created_at,
+    g.updated_at,
+    a.name AS linked_account_name,
+    a.currency AS linked_account_currency
+FROM savings_goals g
+LEFT JOIN accounts a ON a.id = g.linked_account_id
+ORDER BY g.archived ASC, g.created_at ASC, g.id ASC;
+
+getGoalByIdWithAccount:
+SELECT
+    g.id,
+    g.name,
+    g.target_amount,
+    g.current_amount,
+    g.linked_account_id,
+    g.target_date,
+    g.icon,
+    g.color,
+    g.notes,
+    g.archived,
+    g.created_at,
+    g.updated_at,
+    a.name AS linked_account_name,
+    a.currency AS linked_account_currency
+FROM savings_goals g
+LEFT JOIN accounts a ON a.id = g.linked_account_id
+WHERE g.id = ?;
+
+selectAllRaw:
+SELECT
+    id, name, target_amount, current_amount, linked_account_id,
+    target_date, icon, color, notes, archived, created_at, updated_at
+FROM savings_goals;
+
+insert:
+INSERT INTO savings_goals (
+    name, target_amount, current_amount, linked_account_id,
+    target_date, icon, color, notes, archived
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertRaw:
+INSERT INTO savings_goals (
+    id, name, target_amount, current_amount, linked_account_id,
+    target_date, icon, color, notes, archived, created_at, updated_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+update:
+UPDATE savings_goals
+SET name = ?, target_amount = ?, current_amount = ?, linked_account_id = ?,
+    target_date = ?, icon = ?, color = ?, notes = ?, archived = ?, updated_at = datetime('now')
+WHERE id = ?;
+
+updateCurrentAmount:
+UPDATE savings_goals
+SET current_amount = ?, updated_at = datetime('now')
+WHERE id = ?;
+
+setArchived:
+UPDATE savings_goals
+SET archived = ?, updated_at = datetime('now')
+WHERE id = ?;
+
+deleteById:
+DELETE FROM savings_goals WHERE id = ?;
+
+deleteAll:
+DELETE FROM savings_goals;
+
+lastInsertRowId:
+SELECT last_insert_rowid() AS id;

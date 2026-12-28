@@ -32,6 +32,11 @@ object BackupFormat {
         "settings",
     )
 
+    val OPTIONAL_BACKUP_TABLES: List<String> = listOf(
+        "budgets",
+        "savings_goals",
+    )
+
     private val LEGACY_INVESTMENT_TABLES = setOf("instruments", "trades")
 
     private val TABLE_COLUMNS: Map<String, Set<String>> = mapOf(
@@ -52,6 +57,13 @@ object BackupFormat {
         ),
         "exchange_rates" to setOf("id", "currency", "rate_to_eur", "fetched_at", "is_manual"),
         "settings" to setOf("key", "value"),
+        "budgets" to setOf(
+            "id", "category_id", "monthly_limit", "alert_threshold", "created_at", "updated_at",
+        ),
+        "savings_goals" to setOf(
+            "id", "name", "target_amount", "current_amount", "linked_account_id",
+            "target_date", "icon", "color", "notes", "archived", "created_at", "updated_at",
+        ),
     )
 
     private val REFERENCED_TABLES = listOf("accounts", "categories", "recurring_rules")
@@ -62,8 +74,9 @@ object BackupFormat {
     }
 
     fun serializeBackup(file: BackupFile): String {
+        val tablesToWrite = BACKUP_TABLES + OPTIONAL_BACKUP_TABLES.filter { file.data.containsKey(it) }
         val dataObj = JsonObject(
-            BACKUP_TABLES.associateWith { table ->
+            tablesToWrite.associateWith { table ->
                 JsonArray(file.data[table].orEmpty())
             },
         )
@@ -183,7 +196,15 @@ object BackupFormat {
                 )
             }
         }
-        val knownTables = BACKUP_TABLES.toSet()
+        for (table in OPTIONAL_BACKUP_TABLES) {
+            val value = data[table]
+            if (value != null && value !is JsonArray) {
+                throw BackupValidationError(
+                    "Archivo no válido: la tabla \"$table\" no es una lista.",
+                )
+            }
+        }
+        val knownTables = (BACKUP_TABLES + OPTIONAL_BACKUP_TABLES).toSet()
         for (key in data.keys) {
             if (key !in knownTables) {
                 throw BackupValidationError("Archivo no válido: tabla desconocida \"$key\".")
@@ -193,7 +214,8 @@ object BackupFormat {
 
     private fun validateRows(data: Map<String, JsonElement>): Map<String, List<JsonObject>> {
         val result = linkedMapOf<String, List<JsonObject>>()
-        for (table in BACKUP_TABLES) {
+        val presentTables = BACKUP_TABLES + OPTIONAL_BACKUP_TABLES.filter { data.containsKey(it) }
+        for (table in presentTables) {
             val array = data[table] as JsonArray
             val allowed = TABLE_COLUMNS.getValue(table)
             val rows = mutableListOf<JsonObject>()
@@ -214,7 +236,8 @@ object BackupFormat {
             result[table] = rows
         }
 
-        for (table in REFERENCED_TABLES) {
+        val tablesRequiringId = REFERENCED_TABLES + OPTIONAL_BACKUP_TABLES.filter { result.containsKey(it) }
+        for (table in tablesRequiringId) {
             for (row in result.getValue(table)) {
                 if (numericValue(row["id"]) == null) {
                     throw BackupValidationError(
@@ -269,6 +292,20 @@ object BackupFormat {
                 row["recurring_rule_id"],
                 recurringRules,
                 "recurring_rules",
+            )
+        }
+
+        for (row in data["budgets"].orEmpty()) {
+            assertReference("budgets", "category_id", row["category_id"], categories, "categories")
+        }
+
+        for (row in data["savings_goals"].orEmpty()) {
+            assertReference(
+                "savings_goals",
+                "linked_account_id",
+                row["linked_account_id"],
+                accounts,
+                "accounts",
             )
         }
     }

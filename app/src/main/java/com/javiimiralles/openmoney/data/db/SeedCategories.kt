@@ -74,7 +74,7 @@ object SeedCategories {
     fun resetSequences(driver: SqlDriver) {
         driver.execute(
             identifier = null,
-            sql = "DELETE FROM sqlite_sequence WHERE name IN ('accounts', 'categories', 'transactions', 'recurring_rules', 'exchange_rates')",
+            sql = "DELETE FROM sqlite_sequence WHERE name IN ('accounts', 'categories', 'transactions', 'recurring_rules', 'exchange_rates', 'budgets', 'savings_goals')",
             parameters = 0,
         )
     }
