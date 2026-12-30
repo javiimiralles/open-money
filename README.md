@@ -1,5 +1,7 @@
 # Open Money
 
+<img width="3840" height="2880" alt="image" src="https://github.com/user-attachments/assets/3828b038-c736-48e7-b784-8c2b6550ce35" />
+
 App personal de finanzas (uso personal, no comercial). App Android nativa 100% local: sin backend, sin cuentas de usuario, sin nube y sin datos de mercado. Todos tus datos viven en SQLite dentro del móvil.
 
 ## En qué consiste
